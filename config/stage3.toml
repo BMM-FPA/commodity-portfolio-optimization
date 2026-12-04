@@ -1,0 +1,129 @@
+stage = "3.1"
+configuration_version = "stage3-1.0"
+valuation_date = "2025-12-31"
+
+[portfolio]
+portfolio_id = "PORT-SYN-CHF-001"
+portfolio_name = "Synthetic CHF Portfolio"
+reporting_currency = "CHF"
+
+[units]
+energy = "MWh"
+commodity_price_currency = "EUR"
+commodity_price = "EUR/MWh"
+fx_quote_convention = "CHF_PER_EUR"
+
+[expected_counts]
+contracts = 1000
+portfolios = 1
+books = 5
+counterparties = 25
+
+[contract_allocation]
+FIXED_PRICE_FORWARD = 250
+FLOATING_PRICE = 140
+COMMODITY_SWAP = 160
+EUROPEAN_CALL = 90
+EUROPEAN_PUT = 70
+SHAPED = 100
+VOLUME_FLEXIBLE = 70
+TAKE_OR_PAY = 70
+LOCATION_BASIS = 50
+
+[contract_status_counts]
+OPEN = 800
+SETTLED = 120
+EXPIRED = 50
+TERMINATED = 30
+
+[delivery_status_counts]
+PRE_DELIVERY = 500
+IN_DELIVERY = 300
+COMPLETED = 170
+NOT_APPLICABLE = 30
+
+[open_delivery_status_counts]
+PRE_DELIVERY = 500
+IN_DELIVERY = 300
+
+[open_maturity_bucket_counts]
+"0-3_MONTHS" = 280
+"4-12_MONTHS" = 320
+"13-24_MONTHS" = 200
+
+[[books]]
+book_id = "BOOK-STRATEGIC-FORWARD"
+book_name = "Strategic Forward Book"
+expected_contract_count = 300
+
+[[books]]
+book_id = "BOOK-TACTICAL-TRADING"
+book_name = "Tactical Trading Book"
+expected_contract_count = 200
+
+[[books]]
+book_id = "BOOK-STRUCTURED-OPTIONALITY"
+book_name = "Structured & Optionality Book"
+expected_contract_count = 250
+
+[[books]]
+book_id = "BOOK-BASIS-CROSS-MARKET"
+book_name = "Basis & Cross-Market Book"
+expected_contract_count = 150
+
+[[books]]
+book_id = "BOOK-HEDGE"
+book_name = "Hedge Book"
+expected_contract_count = 100
+
+[[markets]]
+market_id = "APN"
+market_name = "Alpine Power North"
+commodity = "POWER"
+expected_contract_count = 275
+
+[[markets]]
+market_id = "APS"
+market_name = "Alpine Power South"
+commodity = "POWER"
+expected_contract_count = 275
+
+[[markets]]
+market_id = "HGG"
+market_name = "Helvetic Gas Gate"
+commodity = "GAS"
+expected_contract_count = 225
+
+[[markets]]
+market_id = "AGH"
+market_name = "Alpine Gas Hub"
+commodity = "GAS"
+expected_contract_count = 225
+
+[commodity_counts]
+POWER = 550
+GAS = 450
+
+[direction_counts]
+BUY = 550
+SELL = 450
+
+[counterparty_categories]
+UTILITY = 5
+PRODUCER = 5
+INDUSTRIAL = 5
+TRADING_HOUSE = 5
+FINANCIAL = 5
+
+[inclusion_rules]
+open_risk_inclusion_required = true
+open_valuation_inclusion_required = true
+blocking_exception_required_for_exclusion = true
+non_open_risk_inclusion = false
+non_open_valuation_inclusion = false
+
+[maturity_buckets]
+NOT_APPLICABLE = []
+"0-3_MONTHS" = [0, 3]
+"4-12_MONTHS" = [4, 12]
+"13-24_MONTHS" = [13, 24]

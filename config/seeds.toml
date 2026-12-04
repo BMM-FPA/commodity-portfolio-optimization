@@ -3,6 +3,9 @@ calendar_seed = 260400
 fx_seed = 260401
 spot_seed = 260402
 forward_curve_seed = 260403
+contract_seed = 260404
+schedule_seed = 260405
+counterparty_seed = 260406
 
 [generator_versions]
 stage2a = "stage2a-data-1.0"
