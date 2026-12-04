@@ -1,0 +1,8 @@
+[seeds]
+calendar_seed = 260400
+fx_seed = 260401
+spot_seed = 260402
+forward_curve_seed = 260403
+
+[generator_versions]
+stage2a = "stage2a-data-1.0"

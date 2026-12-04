@@ -1,0 +1,19 @@
+# SQL storage conventions
+
+Stage 2A uses SQLite as the reproducible local analytical store. The SQL is designed for MySQL portability later.
+
+- Use the `sql/sqlite/` scripts for local setup.
+- Keep foreign-key enforcement enabled on every SQLite connection.
+- Preserve the run manifest and validation evidence for failed as well as successful runs.
+- Store EUR source values in market tables and use CHF through reporting views.
+- Store JSON or compact text in `generated_record_counts` for a portable audit representation.
+- MySQL adaptation should convert `TEXT PRIMARY KEY` choices and `CHECK` support only when following the target MySQL version’s constraints.
+
+## Execution order
+
+1. `001_schema.sql`
+2. `002_views.sql`
+
+## Synthetic disclaimer
+
+All market identifiers and values are synthetic. The SQL foundation does not provide real market-data, trading, valuation, or risk-system functionality.
