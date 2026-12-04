@@ -84,7 +84,7 @@ CREATE TABLE IF NOT EXISTS spot_prices (
 );
 
 CREATE TABLE IF NOT EXISTS forward_curves (
-    valuation_date TEXT NOT NOT NULL,
+    valuation_date TEXT NOT NULL,
     market_id TEXT NOT NULL,
     delivery_month TEXT NOT NULL,
     forward_price_eur_mwh REAL NOT NULL CHECK (forward_price_eur_mwh > 0),
