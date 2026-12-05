@@ -1,0 +1,31 @@
+stage = "5C"
+configuration_version = "stage5c-1.0"
+valuation_date = "2025-12-31"
+
+[portfolio]
+portfolio_id = "PORT-SYN-CHF-001"
+reporting_currency = "CHF"
+
+[historical_window]
+start_date = "2023-01-01"
+end_date = "2025-12-31"
+expected_scenarios = 782
+
+[risk_policy]
+var_method = "EMPIRICAL_NEAREST_RANK"
+es_method = "EXACT_FRACTIONAL_TAIL_MEAN"
+confidence_levels = [0.95, 0.99]
+currencies = ["EUR", "CHF"]
+loss_sign_convention = "LOSS_POSITIVE"
+reconciliation_tolerance = 0.000000001
+
+[aggregation_policy]
+expected_group_count = 18
+levels = [
+    "PORTFOLIO",
+    "BOOK",
+    "COMMODITY",
+    "MARKET",
+    "DIRECTION",
+    "CONTRACT_STATUS",
+]
