@@ -14,6 +14,7 @@ Stage 2A uses SQLite as the reproducible local analytical store. The SQL is desi
 1. `001_schema.sql`
 2. `002_views.sql`
 3. `003_stage3_schema.sql`
+4. `004_valuation_foundation.sql`
 
 `003_stage3_schema.sql` adds the Stage 3.1 portfolio, book, counterparty, contract,
 term, schedule, hedge, exception, and reconciliation schemas. It seeds only the
@@ -25,6 +26,12 @@ separate from delivery status (`PRE_DELIVERY`, `IN_DELIVERY`, `COMPLETED`,
 `NOT_APPLICABLE`). Its reconciliation view reports approved target counts against
 current records; contract allocation targets will not reconcile until a later
 generation stage populates contracts.
+
+`004_valuation_foundation.sql` adds the Stage 4.1 run and input-provenance
+structures. A valuation run is linked to its run manifest, portfolio, and
+valuation date; each run can record one input snapshot per supported dataset.
+Input metadata is constrained and indexed for traceability. This migration
+does not create valuation result tables or perform valuation calculations.
 
 ## Synthetic disclaimer
 
