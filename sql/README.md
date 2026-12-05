@@ -16,6 +16,8 @@ Stage 2A uses SQLite as the reproducible local analytical store. The SQL is desi
 3. `003_stage3_schema.sql`
 4. `004_valuation_foundation.sql`
 5. `005_valuation_results.sql`
+6. `006_exposure_foundation.sql`
+7. `007_historical_pnl_replay.sql`
 
 `003_stage3_schema.sql` adds the Stage 3.1 portfolio, book, counterparty, contract,
 term, schedule, hedge, exception, and reconciliation schemas. It seeds only the
@@ -42,6 +44,19 @@ Stage 4.2 manifest/configuration check. Result tables enforce run, contract,
 delivery, curve, and FX references; non-valued outcomes cannot store numeric
 amounts. The schema stores supplied result fields only and performs no valuation
 calculation.
+
+`006_exposure_foundation.sql` adds the Stage 5A exposure summary, contract
+exposures, aggregations, and control-result structures. It links exposure
+outcomes to Stage 4.2 contract results and provides a run reconciliation view.
+The migration itself stores supplied fields only; Stage 5A.1's exposure engine
+populates these structures from reconciled Stage 4.2 results and delivery
+schedules.
+
+`007_historical_pnl_replay.sql` adds Stage 5B run/input provenance, historical
+scenario, contract P&L, aggregation, and control-result structures, plus
+`pnl_run_reconciliation`. P&L rows link to both Stage 4.2 valuation results and
+Stage 5A contract exposures. The migration stores supplied replay results only;
+it performs no P&L calculation.
 
 ## Synthetic disclaimer
 
