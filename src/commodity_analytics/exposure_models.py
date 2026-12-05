@@ -33,7 +33,10 @@ class ContractExposure:
     market_id: str
     contract_type: str
     contract_status: str
+    delivery_status: str
     direction: str
+    maturity_bucket: str
+    valuation_inclusion_flag: int
     outcome_status: ExposureOutcomeStatus
     buy_quantity_mwh: float
     sell_quantity_mwh: float
@@ -98,3 +101,4 @@ class ExposureControlRecord(TypedDict):
     observed_value: str | None
     status: Literal["PASS", "FAIL", "WARN"]
     exception_message: str | None
+    checked_at: str
