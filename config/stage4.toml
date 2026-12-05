@@ -1,0 +1,13 @@
+stage = "4.1"
+configuration_version = "stage4-1.0"
+valuation_date = "2025-12-31"
+
+[portfolio]
+portfolio_id = "PORT-SYN-CHF-001"
+reporting_currency = "CHF"
+
+[units]
+energy = "MWh"
+commodity_price_currency = "EUR"
+commodity_price = "EUR/MWh"
+fx_quote_convention = "CHF_PER_EUR"
