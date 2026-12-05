@@ -1,0 +1,31 @@
+stage = "5A"
+configuration_version = "stage5a-1.0"
+valuation_date = "2025-12-31"
+
+[portfolio]
+portfolio_id = "PORT-SYN-CHF-001"
+reporting_currency = "CHF"
+
+[units]
+energy = "MWh"
+commodity_price_currency = "EUR"
+commodity_price = "EUR/MWh"
+fx_quote_convention = "CHF_PER_EUR"
+
+[exposure_policy]
+net_quantity_sign = "BUY_POSITIVE_SELL_NEGATIVE"
+valuation_currency = "EUR"
+reporting_currency = "CHF"
+
+[coverage_statuses]
+FULL = "FULL"
+PARTIAL = "PARTIAL"
+FAILED = "FAILED"
+
+[aggregation_levels]
+portfolio = "PORTFOLIO"
+book = "BOOK"
+commodity = "COMMODITY"
+market = "MARKET"
+direction = "DIRECTION"
+contract_status = "CONTRACT_STATUS"
