@@ -18,6 +18,7 @@ Stage 2A uses SQLite as the reproducible local analytical store. The SQL is desi
 5. `005_valuation_results.sql`
 6. `006_exposure_foundation.sql`
 7. `007_historical_pnl_replay.sql`
+8. `008_historical_var_es.sql`
 
 `003_stage3_schema.sql` adds the Stage 3.1 portfolio, book, counterparty, contract,
 term, schedule, hedge, exception, and reconciliation schemas. It seeds only the
@@ -57,6 +58,12 @@ scenario, contract P&L, aggregation, and control-result structures, plus
 `pnl_run_reconciliation`. P&L rows link to both Stage 4.2 valuation results and
 Stage 5A contract exposures. The migration stores supplied replay results only;
 it performs no P&L calculation.
+
+`008_historical_var_es.sql` adds Stage 5C historical VaR and Expected Shortfall
+run summaries, Stage 5B input fingerprints, metrics by aggregation group,
+currency and confidence level, control evidence, and
+`historical_risk_run_reconciliation`. It stores supplied risk results only and
+does not generate scenarios or P&L.
 
 ## Synthetic disclaimer
 
