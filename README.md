@@ -50,14 +50,29 @@ their binary values. Generated and persisted counts and fingerprints, Stage 3
 allocations and native reconciliation, and foreign keys are controlled. This
 adapter does not execute analytical stages.
 
-Stage 6 Step 3 provides `python -m commodity_analytics.orchestration` to create
-an exclusively new database, apply the exact migrations 001-017, record their
-SHA-256 evidence and environment, initialise the full step graph, and populate
+The Stage 6 runner `python -m commodity_analytics.orchestration` creates
+an exclusively new database, applies the exact migrations 001-017, records their
+SHA-256 evidence and environment, initialises the full step graph, and populates
 the Stage 2A and Stage 3 inputs. Pass `--database`, `--run-id`,
 `--monitoring-cutoff-utc`, `--stage2a-config`, `--stage3-config` and
-`--seed-config`; `--migration-directory` is optional. Only migration and input
-steps execute: later steps remain pending and the overall run remains RUNNING,
-not a completed pipeline.
+`--seed-config`; `--migration-directory` is optional. By default only migration
+and input steps execute. Add `--through-stage5d` to execute valuation preflight,
+valuation, exposure, historical replay, historical risk and group coverage, and
+parametric risk; `--configuration-directory` optionally selects the directory
+containing the Stage 4-5D configuration files. Later steps remain pending and
+the overall run remains RUNNING, not a completed pipeline.
+
+Preflight has a distinct native identity, valuation through historical risk
+share a base identity, and parametric risk has an independent identity.
+Preflight scope and input provenance are recorded separately from Stage 4.2
+inputs. Generated sources, configuration files and native outputs are
+fingerprinted and checked around execution, together with native controls,
+reconciliation views and foreign keys. Native output fingerprints use the same
+ordered serialization described above; timestamps in native output rows are
+included for within-run integrity, not cross-run reproducibility. Partial
+coverage remains partial: unsupported and excluded contracts are not reported
+as fully covered. A failed stage retains available native evidence, marks
+dependent steps blocked, and terminalises the orchestration run last.
 
 The runner owns and commits its database transactions. A failed initialization
 leaves the incomplete database for inspection; it must never be retried in

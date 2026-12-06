@@ -174,6 +174,21 @@ def test_monitoring_cutoff_cli_and_fresh_run_identity(tmp_path, monkeypatch, cap
     assert "remains RUNNING" in capsys.readouterr().out
 
 
+def test_cli_can_opt_in_to_stage5d_with_configuration_directory(tmp_path, monkeypatch, capsys):
+    calls = []
+    monkeypatch.setattr(orchestration, "create_database", lambda *args, **kwargs: calls.append(kwargs))
+    code = orchestration.main([
+        "--database", str(tmp_path / "new.sqlite"), "--run-id", "id",
+        "--monitoring-cutoff-utc", CUTOFF, "--stage2a-config", str(ARGS["stage2a_path"]),
+        "--stage3-config", str(ARGS["stage3_path"]), "--seed-config", str(ARGS["seeds_path"]),
+        "--through-stage5d", "--configuration-directory", str(CONFIG),
+    ])
+    assert code == 0
+    assert calls[0]["through_stage5d"] is True
+    assert calls[0]["configuration_directory"] == str(CONFIG)
+    assert "Step 4 through Stage 5D" in capsys.readouterr().out
+
+
 def test_migration_execution_order_and_snapshot_bytes(tmp_path, monkeypatch):
     directory = copy_migrations(tmp_path)
     for number, name in enumerate(orchestration.MIGRATION_NAMES, 1):
