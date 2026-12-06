@@ -22,6 +22,7 @@ Stage 2A uses SQLite as the reproducible local analytical store. The SQL is desi
 9. `009_historical_risk_group_coverage.sql`
 10. `010_parametric_var_es.sql`
 11. `011_volatility_covariance_forecast.sql`
+12. `012_monte_carlo_var_es.sql`
 
 `003_stage3_schema.sql` adds the Stage 3.1 portfolio, book, counterparty, contract,
 term, schedule, hedge, exception, and reconciliation schemas. It seeds only the
@@ -87,6 +88,17 @@ factor, covariance and group reporting views expose successful forecasts and
 snapshot the Stage 5D sample baselines. Unsupported-active group amounts stay
 NULL; `volatility_forecast_run_reconciliation` reports counts and control
 status. Stage 5D results are not updated.
+
+`012_monte_carlo_var_es.sql` adds independent Stage 5F run lineage, 44
+provenance snapshots, the symmetric covariance square root and eigenvalue
+evidence, coverage-aware EUR/CHF Monte Carlo VaR and Expected Shortfall,
+ten-batch stability diagnostics, P&L aggregation reconciliation, and blocking
+control evidence. Use `monte_carlo_var_es_reporting`,
+`monte_carlo_group_reporting`, `monte_carlo_diagnostics_reporting`,
+`monte_carlo_factor_loading_reporting`, and
+`monte_carlo_risk_run_reconciliation`. Unsupported-active amounts remain
+NULL; failed runs retain provenance and controls but no risk outputs. Stage 5D
+and Stage 5E results are not updated.
 
 ## Synthetic disclaimer
 

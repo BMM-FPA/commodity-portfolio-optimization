@@ -42,6 +42,30 @@ fabricated. Group outputs are linear EUR and CHF P&L volatilities, not VaR or
 Expected Shortfall. Partial groups cover only supported forwards, and
 unsupported-active group amounts are NULL.
 
+## Stage 5F Monte Carlo risk
+
+Stage 5F uses the successful Stage 5E one-business-day covariance forecast and
+Stage 5D group sensitivities to estimate coverage-aware Monte Carlo VaR and
+Expected Shortfall in EUR and CHF. The proposed educational policy uses 100,000
+zero-mean multivariate-normal simulations, PCG64 seed 5,052,026, and the
+existing 97-factor order. VaR is the nearest-rank loss; Expected Shortfall is
+the mean of the largest exact empirical tail count at 95% and 99%.
+
+The run persists its symmetric covariance square root, eigenvalue adjustment
+evidence, source fingerprints, factor/P&L stream fingerprints, batch stability
+diagnostics, and scenario-level aggregation controls. Unsupported-active group
+amounts and diagnostics remain NULL; inactive groups report zero only after
+sensitivity and P&L reconciliation. A stability warning is non-blocking and
+does not imply model validation or forecast accuracy. Raw simulated scenarios
+are not persisted.
+
+Load `config/stage5f.toml` with `load_stage5f_config`, followed by the Stage 5E
+configuration and its nine Stage 5D/upstream configuration paths. Apply SQL
+migrations through `012_monte_carlo_var_es.sql`, enable SQLite foreign keys,
+and use a connection without an active transaction. Stage 5F is independent
+and does not change Stage 5D or Stage 5E stored results. It and later stages
+remain subject to separate approval.
+
 Load `config/stage5e.toml` with `load_stage5e_config`, providing the same nine
 upstream configuration paths accepted by `load_stage5d_config`. Enable SQLite
 foreign keys and use a connection without an active transaction. The forecast
