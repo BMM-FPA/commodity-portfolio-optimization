@@ -27,6 +27,7 @@ Stage 2A uses SQLite as the reproducible local analytical store. The SQL is desi
 14. `014_historical_replay_pnl_attribution.sql`
 15. `015_position_risk_limit_monitoring.sql`
 16. `016_hedge_optimisation.sql`
+17. `017_orchestration.sql`
 
 `003_stage3_schema.sql` adds the Stage 3.1 portfolio, book, counterparty, contract,
 term, schedule, hedge, exception, and reconciliation schemas. It seeds only the
@@ -143,6 +144,14 @@ historical VaR/ES and reconciliation controls. The `hedge_optimisation_*`
 views expose successful coverage-labelled results. Failed runs retain
 evidence but no normal output. No executable orders or downstream risk or
 limit assessments are generated.
+
+`017_orchestration.sql` adds Stage 6 evidence metadata for orchestration runs,
+steps and their explicit dependencies, inputs, and controls. Dependencies must
+refer to steps in the same run and precede the dependent step. A running run
+can accumulate evidence; once it is successful or failed, the run and its
+evidence cannot be inserted, updated or deleted. Failed and blocked steps retain
+diagnostics. This migration adds metadata only and does not change calculation
+results; it does not implement a runner.
 
 ## Synthetic disclaimer
 
