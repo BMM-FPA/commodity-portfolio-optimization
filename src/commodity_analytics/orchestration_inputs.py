@@ -264,7 +264,7 @@ def _market_rows(document: Mapping[str, object], currency: str, unit: str) -> li
     ]
 
 
-def _reference_evidence(connection: sqlite3.Connection, run_id: str, document: Mapping[str, object]) -> None:
+def _reference_evidence(connection: sqlite3.Connection, run_id: str, document: Mapping[str, object], step: str) -> None:
     portfolio = document["portfolio"]
     expected_portfolios = [(portfolio["portfolio_id"], portfolio["portfolio_name"], portfolio["reporting_currency"])]
     actual_portfolios = [tuple(row) for row in connection.execute(
@@ -279,9 +279,9 @@ def _reference_evidence(connection: sqlite3.Connection, run_id: str, document: M
     )]
     if actual_portfolios != expected_portfolios or actual_books != expected_books:
         raise InputPopulationError("Stage 3 schema reference portfolio or books differ from configuration")
-    _control(connection, run_id, "3", "reference:portfolios", len(expected_portfolios),
+    _control(connection, run_id, step, "reference:portfolios", len(expected_portfolios),
              len(actual_portfolios), "Schema-seeded portfolio matches configuration")
-    _control(connection, run_id, "3", "reference:books", len(expected_books),
+    _control(connection, run_id, step, "reference:books", len(expected_books),
              len(actual_books), "Schema-seeded books match configuration")
     for table, (columns, ordering) in REFERENCES.items():
         count, digest = _fingerprint(connection.execute(
@@ -291,7 +291,7 @@ def _reference_evidence(connection: sqlite3.Connection, run_id: str, document: M
                       count, digest, None, "sql/sqlite/003_stage3_schema.sql")
 
 
-def _reconcile_allocations(connection: sqlite3.Connection, run_id: str, config: object) -> None:
+def _reconcile_allocations(connection: sqlite3.Connection, run_id: str, config: object, step: str) -> None:
     dimensions = (
         ("CONTRACT_TYPE", "SELECT contract_type, COUNT(*) FROM contracts GROUP BY contract_type", config.contract_allocation),
         ("CONTRACT_STATUS", "SELECT contract_status, COUNT(*) FROM contracts GROUP BY contract_status", config.contract_status_counts),
@@ -308,19 +308,21 @@ def _reconcile_allocations(connection: sqlite3.Connection, run_id: str, config: 
         observed = dict(connection.execute(query))
         if observed != dict(expected):
             raise InputPopulationError(f"Stage 3 {name} allocation mismatch: expected {dict(expected)}, observed {observed}")
-        _control(connection, run_id, "3", f"allocation:{name}", dict(expected), observed, "Allocation reconciled")
+        _control(connection, run_id, step, f"allocation:{name}", dict(expected), observed, "Allocation reconciled")
     rows = connection.execute(
         "SELECT dimension_name, dimension_value, expected_count, actual_count, is_reconciled FROM stage3_reconciliation"
     ).fetchall()
     targets = sum(len(expected) for _, _, expected in dimensions) + 2
     if len(rows) != targets or any(row[4] != 1 for row in rows):
         raise InputPopulationError(f"Stage 3 native reconciliation failed: {rows}")
-    _control(connection, run_id, "3", "stage3_reconciliation", targets, len(rows), "All native dimensions reconciled")
+    _control(connection, run_id, step, "stage3_reconciliation", targets, len(rows), "All native dimensions reconciled")
 
 
 def populate_generated_inputs(
     connection: sqlite3.Connection, run_id: str, *,
     stage2a_path: str | Path, stage3_path: str | Path, seeds_path: str | Path,
+    stage2a_step: str = "2A", stage3_step: str = "3",
+    stage2a_order: int = 1, stage3_order: int = 2,
 ) -> dict[str, dict[str, object]]:
     """Populate both stages atomically inside an already active caller-owned transaction.
 
@@ -332,38 +334,46 @@ def populate_generated_inputs(
         raise InputInfrastructureError("Foreign-key enforcement must be enabled")
     if not connection.in_transaction:
         raise InputInfrastructureError("An active caller-owned transaction is required")
+    if (not isinstance(stage2a_step, str) or not stage2a_step.strip()
+            or not isinstance(stage3_step, str) or not stage3_step.strip()
+            or stage2a_step == stage3_step
+            or type(stage2a_order) is not int or type(stage3_order) is not int
+            or stage2a_order < 1 or stage2a_order >= stage3_order):
+        raise InputInfrastructureError("Input steps require distinct names and increasing positive integer orders")
     evidence = _schema_definitions("017_orchestration.sql")
     _verify_schema(connection, evidence, set(evidence), "Orchestration evidence infrastructure")
     run = connection.execute("SELECT status FROM orchestration_runs WHERE orchestration_run_id=?", (run_id,)).fetchone()
     if run is None or run[0] != "RUNNING":
         raise InputInfrastructureError("An existing RUNNING orchestration run is required")
     steps = connection.execute(
-        "SELECT step_name, step_order, status FROM orchestration_steps WHERE orchestration_run_id=? AND step_name IN ('2A', '3')",
-        (run_id,),
+        "SELECT step_name, step_order, status FROM orchestration_steps WHERE orchestration_run_id=? AND step_name IN (?, ?)",
+        (run_id, stage2a_step, stage3_step),
     ).fetchall()
     if any(row[2] != "PENDING" for row in steps):
         raise InputInfrastructureError("Stage 2A or Stage 3 population already exists for this run")
     connection.execute("SAVEPOINT stage6_input_setup")
     try:
         existing = {row[0]: row[1] for row in steps}
-        for name, order in (("2A", 1), ("3", 2)):
+        for name, order in ((stage2a_step, stage2a_order), (stage3_step, stage3_order)):
+            if name in existing and existing[name] != order:
+                raise InputInfrastructureError(f"Existing input step {name} has unexpected order {existing[name]}")
             if name not in existing:
                 connection.execute(
                     "INSERT INTO orchestration_steps (orchestration_run_id, step_name, step_order, status) VALUES (?, ?, ?, 'PENDING')",
                     (run_id, name, order),
                 )
         dependency = connection.execute(
-            "SELECT 1 FROM orchestration_step_dependencies WHERE orchestration_run_id=? AND step_name='3' AND depends_on_step_name='2A'",
-            (run_id,),
+            "SELECT 1 FROM orchestration_step_dependencies WHERE orchestration_run_id=? AND step_name=? AND depends_on_step_name=?",
+            (run_id, stage3_step, stage2a_step),
         ).fetchone()
         if dependency is None:
-            connection.execute("INSERT INTO orchestration_step_dependencies VALUES (?, '3', '2A')", (run_id,))
+            connection.execute("INSERT INTO orchestration_step_dependencies VALUES (?, ?, ?)", (run_id, stage3_step, stage2a_step))
         connection.execute("RELEASE SAVEPOINT stage6_input_setup")
-    except sqlite3.IntegrityError as error:
+    except (sqlite3.IntegrityError, InputInfrastructureError) as error:
         connection.execute("ROLLBACK TO SAVEPOINT stage6_input_setup")
         connection.execute("RELEASE SAVEPOINT stage6_input_setup")
         raise InputInfrastructureError(f"Cannot initialize Stage 2A and Stage 3 evidence: {error}") from error
-    active = "2A"
+    active = stage2a_step
     started = _now()
     stage2_started = started
     existing_inputs = {row[0] for row in connection.execute(
@@ -412,21 +422,21 @@ def populate_generated_inputs(
             ("spot_prices", generate_spot(stage2), stage2.expected_spot_settlement_records, f"commodity_analytics.generate_spot:{SPOT_VERSION}; seed=spot_seed"),
             ("forward_curves", generate_curves(stage2), stage2.expected_forward_curve_records, f"commodity_analytics.generate_curves:{CURVE_VERSION}; seed=forward_curve_seed"),
         )
-        connection.execute("UPDATE orchestration_steps SET status='RUNNING', started_at=? WHERE orchestration_run_id=? AND step_name='2A'", (started, run_id))
+        connection.execute("UPDATE orchestration_steps SET status='RUNNING', started_at=? WHERE orchestration_run_id=? AND step_name=?", (started, run_id, stage2a_step))
         for table, rows, expected, reference in stage2_sets:
             results[table] = _dataset(connection, run_id, active, table, rows, expected, reference)
         violations = connection.execute("PRAGMA foreign_key_check").fetchall()
         if violations:
             raise InputPopulationError(f"Stage 2A foreign-key violations: {violations[:5]}")
         _control(connection, run_id, active, "foreign_keys", 0, len(violations), "No foreign-key violations")
-        connection.execute("UPDATE orchestration_steps SET status='SUCCESS', completed_at=? WHERE orchestration_run_id=? AND step_name='2A'", (_now(), run_id))
-        active = "3"
+        connection.execute("UPDATE orchestration_steps SET status='SUCCESS', completed_at=? WHERE orchestration_run_id=? AND step_name=?", (_now(), run_id, stage2a_step))
+        active = stage3_step
         started = _now()
-        connection.execute("UPDATE orchestration_steps SET status='RUNNING', started_at=? WHERE orchestration_run_id=? AND step_name='3'", (started, run_id))
+        connection.execute("UPDATE orchestration_steps SET status='RUNNING', started_at=? WHERE orchestration_run_id=? AND step_name=?", (started, run_id, stage3_step))
         generated = generate_contracts(stage3)
         if stage3.expected_contract_count != 1000:
             raise InputPopulationError("Stage 3 requires exactly 1,000 contracts")
-        _reference_evidence(connection, run_id, stage3_document)
+        _reference_evidence(connection, run_id, stage3_document, stage3_step)
         term_rows: dict[str, list[Mapping[str, object]]] = {name: [] for name in dict.fromkeys(TERMS.values())}
         for contract in generated.contracts:
             try:
@@ -459,14 +469,14 @@ def populate_generated_inputs(
         ])
         for table, rows, expected in stage3_sets:
             results[table] = _dataset(connection, run_id, active, table, rows, expected, source)
-        _reconcile_allocations(connection, run_id, stage3)
+        _reconcile_allocations(connection, run_id, stage3, stage3_step)
         violations = connection.execute("PRAGMA foreign_key_check").fetchall()
         if violations:
             raise InputPopulationError(f"Stage 3 foreign-key violations: {violations[:5]}")
         _control(connection, run_id, active, "foreign_keys", 0, len(violations), "No foreign-key violations")
         if any(path.read_bytes() != snapshots[name] for name, path in paths.items()):
             raise InputPopulationError("Configuration changed during input population")
-        connection.execute("UPDATE orchestration_steps SET status='SUCCESS', completed_at=? WHERE orchestration_run_id=? AND step_name='3'", (_now(), run_id))
+        connection.execute("UPDATE orchestration_steps SET status='SUCCESS', completed_at=? WHERE orchestration_run_id=? AND step_name=?", (_now(), run_id, stage3_step))
         connection.execute("RELEASE SAVEPOINT stage6_generated_inputs")
         return results
     except Exception as error:
@@ -490,17 +500,17 @@ def populate_generated_inputs(
                    WHERE orchestration_run_id=? AND step_name=?""",
                 (started, completed, diagnostic, run_id, active),
             )
-            if active == "2A":
+            if active == stage2a_step:
                 connection.execute(
                     """UPDATE orchestration_steps SET status='BLOCKED', completed_at=?, failure_diagnostic=?
-                       WHERE orchestration_run_id=? AND step_name='3'""",
-                    (completed, f"Stage 2A failed: {diagnostic}", run_id),
+                       WHERE orchestration_run_id=? AND step_name=?""",
+                    (completed, f"Stage 2A failed: {diagnostic}", run_id, stage3_step),
                 )
             else:
                 connection.execute(
                     """UPDATE orchestration_steps SET status='FAILED', started_at=?, completed_at=?, failure_diagnostic=?
-                       WHERE orchestration_run_id=? AND step_name='2A'""",
-                    (stage2_started, completed, f"Stage 2A population rolled back after Stage 3 failed: {diagnostic}", run_id),
+                       WHERE orchestration_run_id=? AND step_name=?""",
+                    (stage2_started, completed, f"Stage 2A population rolled back after Stage 3 failed: {diagnostic}", run_id, stage2a_step),
                 )
             connection.executemany(
                 "INSERT INTO orchestration_inputs VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", retained_inputs,

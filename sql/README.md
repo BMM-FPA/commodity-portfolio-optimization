@@ -153,6 +153,14 @@ evidence cannot be inserted, updated or deleted. Failed and blocked steps retain
 diagnostics. This migration adds metadata only and does not change calculation
 results; it does not implement a runner.
 
+The Stage 6 Step 3 runner creates a new database exclusively, validates and
+applies migrations 001-017 in order, and records the exact migration bytes'
+SHA-256 fingerprints after migration 017 exists. Failed initialization retains
+the incomplete database; it must not be retried in place. The run remains
+RUNNING after input population, with analytical stages pending. Run IDs are
+unique within each database; callers must use a new ID and a new path for
+every retry, without an external cross-database registry.
+
 ## Synthetic disclaimer
 
 All market identifiers and values are synthetic. The SQL foundation does not provide real market-data, trading, valuation, or risk-system functionality.
