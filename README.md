@@ -10,7 +10,9 @@ classification without changing the historical VaR or Expected Shortfall
 methods. Stage 5D adds parametric VaR and Expected Shortfall, Stage 5E adds
 modelled volatility and covariance forecasts, and Stage 5F adds Monte Carlo
 VaR and Expected Shortfall. Stage 5G adds deterministic synthetic stress
-scenarios. Stage 5H and later releases require separate approval.
+scenarios. Stage 5H adds historical replay attribution, and Stage 5I adds
+coverage-aware position and limit monitoring. Later releases require separate
+approval.
 
 ## Stage 5D parametric risk
 
@@ -141,4 +143,49 @@ monthly grouping of these scenarios would not represent a monthly portfolio
 result. New-trade, lifecycle, volume-change, curve-roll, standalone basis, and
 option attribution remain unsupported by the current valuation and
 transaction-state inputs.
+
+## Stage 5I position and risk-limit monitoring
+
+Stage 5I evaluates explicitly approved external limits; no production limits
+or thresholds are supplied by this repository. Physical MWh limits include
+all applicable open, risk-included contracts with reconciled Stage 5A
+quantities, including contracts unsupported by valuation. MTM, VaR/ES and
+stress results retain their separate valuation and risk coverage. Partial
+observations are measured-subset evidence, not full-portfolio passes or
+confirmed breaches. Unsupported amounts and utilisation are NULL.
+
+Apply migrations through `015_position_risk_limit_monitoring.sql`, enable
+SQLite foreign keys, and use a connection without an active transaction. Load
+`config/stage5i.toml` with `load_stage5i_config` and call
+`run_limit_monitoring` with an independent run ID, the Stage 5A run ID,
+explicit UTC monitoring cutoff, and paths to the approved obligation manifest
+and limit catalogue. Historical, parametric, Monte Carlo and stress run IDs are
+required only when selected obligations require their respective lineage.
+Successful runs retain 65 provenance slots, selected family/group coverage,
+one result per obligation, threshold observations and 15 controls. Controlled
+failures retain the provenance and controls and any definition issues, but no
+normal results. Stage 5F stability warnings remain visible.
+
+Both external files are UTF-8 JSON. The manifest contains `schema_version`
+(`stage5i-obligations-1.0`), `manifest_id`, integer `version`, an `approval`
+object (`owner`, `approver`, `approved_at`, `approval_reference`), and a
+non-empty `obligations` array. Each obligation has `obligation_id` and a
+`selector`. The catalogue contains `schema_version` (`stage5i-catalogue-1.0`),
+`catalogue_id`, integer `version`, and `definitions`. Each definition has
+`limit_id`, integer `version`, `obligation_id`, the matching `selector`,
+canonical decimal strings `limit_amount`, `warning_fraction` and
+`critical_fraction`, `effective_date`, inclusive `expiry_date`, `status`
+(`ACTIVE` or `INACTIVE`), and the four approval fields. Approval timestamps
+must be UTC ISO timestamps ending in `Z`.
+
+Every selector explicitly contains `portfolio_id`, `aggregation_level`,
+`aggregation_key`, `metric`, `source_method`, `unit`, `currency`,
+`confidence_bps`, `scenario_id`, `stress_catalog_version` and
+`stress_catalog_fingerprint`; inapplicable fields must be JSON `null`. Metric
+identifiers and compatibility rules are defined in `stage5i_config.py`.
+Obligations and definitions are sorted by ID and JSON keys are sorted before
+SHA-256 hashing. Actual limit amounts and thresholds require external governance.
+Approval references are evidence supplied by the caller, not cryptographic
+verification. Monitoring is point-in-time and may be retrospective; it does
+not implement case management, trading actions or hedge optimisation.
 
