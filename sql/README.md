@@ -25,6 +25,7 @@ Stage 2A uses SQLite as the reproducible local analytical store. The SQL is desi
 12. `012_monte_carlo_var_es.sql`
 13. `013_stress_scenario_analysis.sql`
 14. `014_historical_replay_pnl_attribution.sql`
+15. `015_position_risk_limit_monitoring.sql`
 
 `003_stage3_schema.sql` adds the Stage 3.1 portfolio, book, counterparty, contract,
 term, schedule, hedge, exception, and reconciliation schemas. It seeds only the
@@ -125,6 +126,14 @@ hypothetical one-day replay of the fixed valuation-date portfolio, not
 realized portfolio P&L. Unsupported-active amounts remain NULL; failed runs
 retain provenance, controls, and any observed residual investigation evidence
 but no normal attribution outputs. No monthly P&L view is provided.
+
+`015_position_risk_limit_monitoring.sql` adds independent Stage 5I run
+lineage, a fixed 65-slot provenance grid, governed obligation and definition
+snapshots, metric-family coverage, results, immutable threshold observations,
+definition issues and controls. The `limit_monitoring_*_reporting` views
+preserve partial and unsupported coverage; `limit_monitoring_run_reconciliation`
+shows successful and failed counts. No production thresholds or breach
+management workflow are supplied.
 
 ## Synthetic disclaimer
 

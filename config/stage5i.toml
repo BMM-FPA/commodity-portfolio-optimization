@@ -1,0 +1,4 @@
+stage = "5I"
+configuration_version = "stage5i-1.0"
+absolute_tolerance = 0.000000001
+relative_tolerance = 0.0000000001
