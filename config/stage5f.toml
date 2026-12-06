@@ -1,0 +1,23 @@
+stage = "5F"
+configuration_version = "stage5f-1.0"
+
+[simulation_policy]
+method = "ZERO_MEAN_MULTIVARIATE_NORMAL"
+simulation_count = 100000
+seed = 5052026
+random_number_generator = "NUMPY_PCG64"
+normal_transform = "NUMPY_GENERATOR_STANDARD_NORMAL"
+factorization_method = "SYMMETRIC_EIGENVALUE_SQUARE_ROOT"
+eigenvalue_order = "DESCENDING"
+factorization_tolerance = 0.000000000001
+simulation_tile_size = 256
+batch_count = 10
+confidence_levels = [0.95, 0.99]
+currencies = ["EUR", "CHF"]
+loss_sign_convention = "LOSS_POSITIVE"
+aggregation_absolute_tolerance = 0.000000001
+aggregation_relative_tolerance = 0.0000000001
+stability_95_relative_tolerance = 0.05
+stability_99_relative_tolerance = 0.10
+stability_standard_error_multiple = 3.0
+eigenspace_sign_tolerance_multiplier = 64.0
