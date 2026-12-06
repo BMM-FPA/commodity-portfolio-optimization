@@ -1,0 +1,12 @@
+stage = "5E"
+configuration_version = "stage5e-1.0"
+
+[forecast_policy]
+method = "ZERO_MEAN_NORMALIZED_EWMA"
+lambda = 0.94
+forecast_horizon = 1
+forecast_horizon_unit = "BUSINESS_DAY"
+weight_tolerance = 0.000000000001
+estimator_absolute_tolerance = 0.00000000000001
+estimator_relative_tolerance = 0.0000000001
+matrix_tolerance = 0.000000000001

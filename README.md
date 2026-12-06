@@ -7,8 +7,9 @@ Completed analytics releases include Stage 5A exposure persistence, Stage 5A.1
 exposure generation, Stage 5B historical P&L replay, and Stage 5C historical
 VaR and Expected Shortfall. Stage 5C.1 adds group-level risk coverage
 classification without changing the historical VaR or Expected Shortfall
-methods. Stage 5D adds parametric VaR and Expected Shortfall; Stage 5E and
-later releases require separate approval.
+methods. Stage 5D adds parametric VaR and Expected Shortfall, and Stage 5E
+adds modelled volatility and covariance forecasts. Stage 5F and later releases
+require separate approval.
 
 ## Stage 5D parametric risk
 
@@ -27,4 +28,34 @@ partial groups measure only supported contracts, and unsupported-active
 groups report NULL risk rather than zero. A repeated successful execution
 requires an explicit rerun version and reason. The methodology is educational
 and uses synthetic data; later Stage 5 work is not included.
+
+## Stage 5E volatility and covariance
+
+`run_volatility_forecast` in `commodity_analytics.volatility_forecast` consumes
+a successful Stage 5D run and its 782 paired Stage 5B scenarios. It computes
+the normalized finite-window, zero-mean EWMA covariance of the same 96
+commodity market/rank factors and CHF_PER_EUR FX factor, using the fixed
+educational decay 0.94. This is not a calibrated optimum and differs from
+Stage 5D's centred sample covariance. The forecast is for one business day
+after the valuation-date close; no future calendar date or annualisation is
+fabricated. Group outputs are linear EUR and CHF P&L volatilities, not VaR or
+Expected Shortfall. Partial groups cover only supported forwards, and
+unsupported-active group amounts are NULL.
+
+Load `config/stage5e.toml` with `load_stage5e_config`, providing the same nine
+upstream configuration paths accepted by `load_stage5d_config`. Enable SQLite
+foreign keys and use a connection without an active transaction. The forecast
+acquires a write transaction and commits its successful results or controlled
+failure evidence. A failed key can be retried with a new forecast ID; after
+success, an intentional rerun requires the next rerun version and a reason.
+
+The run snapshots 26 upstream datasets and all ten Stage 5D tables before
+calculation. Upstream fingerprints are checked against Stage 5D provenance;
+the ten Stage 5D fingerprints are checked again before commit and against
+earlier successful forecasts of the same Stage 5D run. Stage 5D did not
+fingerprint its own output tables, so the first Stage 5E snapshot cannot prove
+every field was unchanged since Stage 5D completed. Independent checks
+reconstruct the consumed factor mapping, sample covariance, sensitivities and
+coverage. All outputs and baselines are synthetic and educational; no
+forecast accuracy or unsupported-contract risk coverage is claimed.
 

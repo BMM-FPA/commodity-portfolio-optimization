@@ -21,6 +21,7 @@ Stage 2A uses SQLite as the reproducible local analytical store. The SQL is desi
 8. `008_historical_var_es.sql`
 9. `009_historical_risk_group_coverage.sql`
 10. `010_parametric_var_es.sql`
+11. `011_volatility_covariance_forecast.sql`
 
 `003_stage3_schema.sql` adds the Stage 3.1 portfolio, book, counterparty, contract,
 term, schedule, hedge, exception, and reconciliation schemas. It seeds only the
@@ -78,6 +79,14 @@ upstream lineage, source fingerprints, factor covariance, coverage snapshots,
 sensitivities, parametric risk, interaction diagnostics and control evidence.
 Use `parametric_var_es_reporting` for successful coverage-aware results and
 `parametric_risk_run_reconciliation` for run counts and control status.
+
+`011_volatility_covariance_forecast.sql` adds independent Stage 5E run lineage,
+36 input fingerprints, EWMA weights, factor volatilities and covariance,
+coverage snapshots, EUR/CHF group volatilities and control evidence. The
+factor, covariance and group reporting views expose successful forecasts and
+snapshot the Stage 5D sample baselines. Unsupported-active group amounts stay
+NULL; `volatility_forecast_run_reconciliation` reports counts and control
+status. Stage 5D results are not updated.
 
 ## Synthetic disclaimer
 
