@@ -11,8 +11,58 @@ methods. Stage 5D adds parametric VaR and Expected Shortfall, Stage 5E adds
 modelled volatility and covariance forecasts, and Stage 5F adds Monte Carlo
 VaR and Expected Shortfall. Stage 5G adds deterministic synthetic stress
 scenarios. Stage 5H adds historical replay attribution, and Stage 5I adds
-coverage-aware position and limit monitoring. Later releases require separate
-approval.
+coverage-aware position and limit monitoring. Stage 5J adds analytical direct
+hedge optimisation. Later releases require separate approval.
+
+## Stage 5J analytical hedge optimisation
+
+Stage 5J proposes synthetic direct monthly fixed-forward hedges for the
+supported valued portfolio population. It minimises 99% CHF historical
+replay Expected Shortfall using the Stage 5C fractional-tail method. It does
+not create orders, execute trades, hedge unsupported risk, or calculate
+post-hedge parametric risk, Monte Carlo risk, stress or limit compliance.
+Partial outputs are labelled `MEASURED_SUBSET_ONLY`. Known unsupported
+physical quantities remain in physical position bounds, separately from
+measured-risk positions.
+
+Apply migrations through `016_hedge_optimisation.sql`, enable SQLite foreign
+keys, and use a connection without an active transaction. Load
+`config/stage5j.toml` using `load_stage5j_config` and call
+`run_hedge_optimisation` with an independent run ID, a successful Stage 5D
+run ID, an explicit UTC monitoring cutoff, and paths to the externally
+approved synthetic universe and mandate. No production instruments, prices,
+costs, bounds or approvals are supplied. Solver version `highspy==1.10.0`
+and effective HiGHS settings are recorded; numerical reproducibility is
+within tolerance on the same recorded environment.
+
+The UTF-8 JSON universe root contains `schema_version`
+(`stage5j-universe-1.0`), `universe_id`, integer `version`, `portfolio_id`,
+`effective_date`, `expiry_date`, `approval` and `instruments`. The approval
+object contains `owner`, `approver`, `approved_at` and `approval_reference`.
+Each instrument contains `instrument_id`, integer `version`, `status`,
+`instrument_type`, `hedge_type`, `market_id`, `commodity`, `delivery_month`,
+`execution_book_id`, `quantity_unit`, `price_currency`, `price_unit`,
+`pricing_method`, `buy_cap_mwh`, `sell_cap_mwh`, `post_position_min_mwh`,
+`post_position_max_mwh` and `transaction_cost_eur_per_mwh`. Prices are the
+existing valuation-date EUR forward curves, not executable prices.
+
+The mandate root contains `schema_version` (`stage5j-mandate-1.0`),
+`mandate_id`, integer `version`, `portfolio_id`, `valuation_date`,
+`effective_date`, `expiry_date`, the same `approval` object,
+`aggregation_level`, `aggregation_key`, `hedge_type`, `objective`,
+`allow_measured_subset`, `aggregate_trade_cap_mwh`,
+`transaction_cost_budget_chf` (nullable), `universe_id` and `universe_version`.
+Monetary and quantity values are canonical decimal strings. The mandate
+selects a portfolio and permits only direct hedges; the execution book is an
+analytical allocation label, not a trading authorisation. Approval references
+are supplied evidence, not cryptographic verification.
+The cutoff does not prove intraday availability of upstream market inputs.
+
+Successful runs retain 42 input snapshots, 16 controls, a solver run and one
+solver step per lexicographic optimisation, portfolio coverage, physical
+positions, direct recommendations, 782 scenario rows, 97 factor rows and four
+historical-risk rows. Controlled failures retain input, control, issue and
+solver evidence, but no normal recommendations or post-hedge outputs.
 
 ## Stage 5D parametric risk
 

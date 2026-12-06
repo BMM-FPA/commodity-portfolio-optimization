@@ -7,7 +7,7 @@ name = "commodity-portfolio-optimization"
 version = "0.1.0"
 description = "Synthetic power-and-gas portfolio analytics"
 requires-python = ">=3.13,<3.14"
-dependencies = ["numpy>=2.1,<3"]
+dependencies = ["numpy>=2.1,<3", "highspy==1.10.0"]
 
 [project.optional-dependencies]
 dev = ["pytest>=8.0"]

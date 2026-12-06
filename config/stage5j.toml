@@ -1,0 +1,8 @@
+stage = "5J"
+configuration_version = "stage5j-1.0"
+solver_package_version = "1.10.0"
+absolute_tolerance = 0.0000001
+relative_tolerance = 0.000000001
+objective_absolute_tolerance = 0.000001
+objective_relative_tolerance = 0.000000001
+time_limit_seconds = 300.0

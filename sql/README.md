@@ -26,6 +26,7 @@ Stage 2A uses SQLite as the reproducible local analytical store. The SQL is desi
 13. `013_stress_scenario_analysis.sql`
 14. `014_historical_replay_pnl_attribution.sql`
 15. `015_position_risk_limit_monitoring.sql`
+16. `016_hedge_optimisation.sql`
 
 `003_stage3_schema.sql` adds the Stage 3.1 portfolio, book, counterparty, contract,
 term, schedule, hedge, exception, and reconciliation schemas. It seeds only the
@@ -134,6 +135,14 @@ definition issues and controls. The `limit_monitoring_*_reporting` views
 preserve partial and unsupported coverage; `limit_monitoring_run_reconciliation`
 shows successful and failed counts. No production thresholds or breach
 management workflow are supplied.
+
+`016_hedge_optimisation.sql` adds Stage 5J run identity, 42 provenance slots,
+governed synthetic direct-instrument snapshots, separate physical and
+measured-risk positions, solver evidence, scenario P&L, factor exposures,
+historical VaR/ES and reconciliation controls. The `hedge_optimisation_*`
+views expose successful coverage-labelled results. Failed runs retain
+evidence but no normal output. No executable orders or downstream risk or
+limit assessments are generated.
 
 ## Synthetic disclaimer
 
