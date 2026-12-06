@@ -50,6 +50,23 @@ their binary values. Generated and persisted counts and fingerprints, Stage 3
 allocations and native reconciliation, and foreign keys are controlled. This
 adapter does not execute analytical stages.
 
+Stage 6 Step 3 provides `python -m commodity_analytics.orchestration` to create
+an exclusively new database, apply the exact migrations 001-017, record their
+SHA-256 evidence and environment, initialise the full step graph, and populate
+the Stage 2A and Stage 3 inputs. Pass `--database`, `--run-id`,
+`--monitoring-cutoff-utc`, `--stage2a-config`, `--stage3-config` and
+`--seed-config`; `--migration-directory` is optional. Only migration and input
+steps execute: later steps remain pending and the overall run remains RUNNING,
+not a completed pipeline.
+
+The runner owns and commits its database transactions. A failed initialization
+leaves the incomplete database for inspection; it must never be retried in
+place. After the evidence schema is initialized, controlled failures retain
+diagnostics and blocked steps before the run is marked FAILED. Each retry
+requires both a new database path and a new run ID. Run-ID uniqueness is
+enforced within each SQLite database only; uniqueness across databases is the
+caller's governance responsibility, with no external registry.
+
 ## Stage 5J analytical hedge optimisation
 
 Stage 5J proposes synthetic direct monthly fixed-forward hedges for the

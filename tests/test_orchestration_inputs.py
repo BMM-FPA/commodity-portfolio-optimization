@@ -217,6 +217,55 @@ def test_existing_pending_steps_are_used(db):
     assert db.in_transaction
 
 
+def test_custom_graph_steps_are_reused(db):
+    db.executemany(
+        "INSERT INTO orchestration_steps (orchestration_run_id, step_name, step_order, status) VALUES ('run', ?, ?, 'PENDING')",
+        [("MIGRATIONS", 1), ("STAGE_2A_INPUTS", 2), ("STAGE_3_INPUTS", 3)],
+    )
+    db.execute("INSERT INTO orchestration_step_dependencies VALUES ('run', 'STAGE_3_INPUTS', 'STAGE_2A_INPUTS')")
+    adapter.populate_generated_inputs(
+        db, "run", **PATHS, stage2a_step="STAGE_2A_INPUTS", stage3_step="STAGE_3_INPUTS",
+        stage2a_order=2, stage3_order=3,
+    )
+    assert db.execute("SELECT step_name, step_order, status FROM orchestration_steps ORDER BY step_order").fetchall() == [
+        ("MIGRATIONS", 1, "PENDING"), ("STAGE_2A_INPUTS", 2, "SUCCESS"), ("STAGE_3_INPUTS", 3, "SUCCESS"),
+    ]
+    assert db.execute("SELECT step_name, depends_on_step_name FROM orchestration_step_dependencies").fetchall() == [
+        ("STAGE_3_INPUTS", "STAGE_2A_INPUTS"),
+    ]
+    assert db.execute("SELECT COUNT(*) FROM orchestration_controls WHERE step_name='STAGE_3_INPUTS' AND status='PASS'").fetchone()[0] > 0
+
+
+def test_custom_graph_rejects_mismatched_existing_order(db):
+    db.execute(
+        "INSERT INTO orchestration_steps (orchestration_run_id, step_name, step_order, status) VALUES ('run', 'STAGE_2A_INPUTS', 4, 'PENDING')"
+    )
+    with pytest.raises(adapter.InputInfrastructureError, match="unexpected order"):
+        adapter.populate_generated_inputs(
+            db, "run", **PATHS, stage2a_step="STAGE_2A_INPUTS", stage3_step="STAGE_3_INPUTS",
+            stage2a_order=2, stage3_order=3,
+        )
+    assert db.execute("SELECT step_name FROM orchestration_steps").fetchall() == [("STAGE_2A_INPUTS",)]
+
+
+def test_custom_graph_failure_uses_supplied_step_names(db, tmp_path):
+    db.executemany(
+        "INSERT INTO orchestration_steps (orchestration_run_id, step_name, step_order, status) VALUES ('run', ?, ?, 'PENDING')",
+        [("STAGE_2A_INPUTS", 2), ("STAGE_3_INPUTS", 3)],
+    )
+    with pytest.raises(FileNotFoundError):
+        adapter.populate_generated_inputs(
+            db, "run", **{**PATHS, "stage3_path": tmp_path / "missing.toml"},
+            stage2a_step="STAGE_2A_INPUTS", stage3_step="STAGE_3_INPUTS", stage2a_order=2, stage3_order=3,
+        )
+    assert db.execute("SELECT step_name, status FROM orchestration_steps ORDER BY step_order").fetchall() == [
+        ("STAGE_2A_INPUTS", "FAILED"), ("STAGE_3_INPUTS", "BLOCKED"),
+    ]
+    assert db.execute("SELECT step_name, status FROM orchestration_controls").fetchall() == [
+        ("STAGE_2A_INPUTS", "FAIL"),
+    ]
+
+
 def test_foreign_keys_and_caller_transaction_are_required(prepared_database, tmp_path):
     path = tmp_path / "no-fk.sqlite"
     shutil.copyfile(prepared_database, path)
