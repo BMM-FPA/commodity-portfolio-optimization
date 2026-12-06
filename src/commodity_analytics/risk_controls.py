@@ -8,11 +8,14 @@ import hashlib
 import json
 import math
 import sqlite3
-from typing import Mapping, Sequence
+from typing import Mapping, Sequence, cast
 
 from commodity_analytics.risk_models import (
+    HistoricalRiskGroupCoverage,
     HistoricalRiskControlRecord,
     HistoricalRiskInputRecord,
+    AggregationLevel,
+    RiskCoverageStatus,
 )
 from commodity_analytics.stage5c_config import Stage5CConfig
 
@@ -47,6 +50,9 @@ class HistoricalRiskInputs:
     stage5b_provenance: tuple[Mapping[str, object], ...]
     scenarios: tuple[Mapping[str, object], ...]
     aggregations: tuple[Mapping[str, object], ...]
+    contract_exposures: tuple[Mapping[str, object], ...]
+    group_coverage: tuple[HistoricalRiskGroupCoverage, ...]
+    group_coverage_reconciles: bool
     inputs: tuple[HistoricalRiskInputRecord, ...]
     controls: tuple[HistoricalRiskControlRecord, ...]
     group_keys: tuple[tuple[str, str], ...]
@@ -134,6 +140,154 @@ def _control(
     }
 
 
+_GROUP_DIMENSIONS: Mapping[str, str] = {
+    "PORTFOLIO": "portfolio_id",
+    "BOOK": "book_id",
+    "COMMODITY": "commodity",
+    "MARKET": "market_id",
+    "DIRECTION": "direction",
+    "CONTRACT_STATUS": "contract_status",
+}
+
+
+def _make_group_coverage(
+    run_id: str,
+    group_keys: Sequence[tuple[str, str]],
+    aggregations: Sequence[Mapping[str, object]],
+    contract_exposures: Sequence[Mapping[str, object]],
+    expected_scenarios: int,
+) -> tuple[tuple[HistoricalRiskGroupCoverage, ...], bool]:
+    aggregation_rows: dict[tuple[str, str], list[Mapping[str, object]]] = {}
+    for row in aggregations:
+        key = (str(row["aggregation_level"]), str(row["aggregation_key"]))
+        aggregation_rows.setdefault(key, []).append(row)
+
+    exposure_rows: dict[tuple[str, str], list[Mapping[str, object]]] = {}
+    for exposure in contract_exposures:
+        for level, field in _GROUP_DIMENSIONS.items():
+            key = (level, str(exposure[field]))
+            exposure_rows.setdefault(key, []).append(exposure)
+
+    records: list[HistoricalRiskGroupCoverage] = []
+    reconciles = set(aggregation_rows) == set(group_keys)
+    reconciles = reconciles and set(exposure_rows).issubset(set(group_keys))
+
+    for level, aggregation_key in group_keys:
+        key = (level, aggregation_key)
+        rows = aggregation_rows.get(key, [])
+        members = exposure_rows.get(key, [])
+        if not rows:
+            reconciles = False
+            continue
+
+        rows = sorted(rows, key=lambda row: int(row["scenario_index"]))
+        first = rows[0]
+        count_fields = (
+            "contract_count",
+            "valued_contract_count",
+            "unsupported_contract_count",
+            "blocked_contract_count",
+            "excluded_contract_count",
+        )
+        stable_counts = all(
+            all(row[field] == first[field] for field in count_fields)
+            for row in rows
+        )
+        rows_valid = (
+            len(rows) == expected_scenarios
+            and stable_counts
+            and all(
+                sum(int(first[field]) for field in count_fields[1:])
+                == int(first["contract_count"])
+                for _ in (0,)
+            )
+        )
+        reconciles = reconciles and rows_valid
+
+        member_counts = {
+            status: sum(row.get("outcome_status") == status for row in members)
+            for status in ("VALUED", "UNSUPPORTED", "BLOCKED", "EXCLUDED")
+        }
+        if members and any(
+            member_counts[status] != int(first[f"{status.lower()}_contract_count"])
+            for status in member_counts
+        ):
+            reconciles = False
+        if not members and any(
+            int(first[field]) > 0
+            for field in (
+                "unsupported_contract_count",
+                "blocked_contract_count",
+                "excluded_contract_count",
+            )
+        ):
+            reconciles = False
+
+        active_excluded = 0
+        out_of_scope_valued = 0
+        for member in members:
+            active = (
+                member.get("source_risk_inclusion_flag") == 1
+                and member.get("source_contract_status") == "OPEN"
+                and member.get("source_delivery_status")
+                in ("PRE_DELIVERY", "IN_DELIVERY")
+                and isinstance(member.get("absolute_gross_mwh"), (int, float))
+                and float(member["absolute_gross_mwh"]) > 0
+            )
+            if active and member.get("outcome_status") == "EXCLUDED":
+                active_excluded += 1
+            if (
+                member.get("source_risk_inclusion_flag") == 0
+                and member.get("outcome_status") == "VALUED"
+                and float(member.get("absolute_gross_mwh") or 0.0) > 0
+            ):
+                out_of_scope_valued += 1
+
+        valued_count = int(first["valued_contract_count"])
+        unsupported_count = int(first["unsupported_contract_count"])
+        excluded_count = int(first["excluded_contract_count"])
+        blocked_count = int(first["blocked_contract_count"]) + active_excluded
+        excluded_inactive_count = excluded_count - active_excluded
+        member_count = int(first["contract_count"])
+        active_count = valued_count + unsupported_count + blocked_count
+        if excluded_inactive_count < 0 or member_count != active_count + excluded_inactive_count:
+            reconciles = False
+            excluded_inactive_count = max(0, member_count - active_count)
+
+        if blocked_count > 0 or out_of_scope_valued > 0:
+            coverage_status = "BLOCKED"
+        elif valued_count > 0 and unsupported_count > 0:
+            coverage_status = "PARTIALLY_MEASURED"
+        elif valued_count > 0:
+            coverage_status = "FULLY_MEASURED"
+        elif unsupported_count > 0:
+            coverage_status = "UNSUPPORTED_ACTIVE"
+        elif member_count > 0:
+            coverage_status = "EXCLUDED_INACTIVE"
+        else:
+            coverage_status = "NO_ACTIVE_EXPOSURE"
+        if coverage_status == "BLOCKED":
+            reconciles = False
+
+        records.append(
+            HistoricalRiskGroupCoverage(
+                run_id=run_id,
+                aggregation_level=cast(AggregationLevel, level),
+                aggregation_key=aggregation_key,
+                coverage_status=cast(RiskCoverageStatus, coverage_status),
+                member_contract_count=member_count,
+                active_risk_bearing_count=active_count,
+                valued_active_count=valued_count,
+                unsupported_active_count=unsupported_count,
+                blocked_active_count=blocked_count,
+                excluded_inactive_count=excluded_inactive_count,
+                out_of_scope_valued_count=out_of_scope_valued,
+            )
+        )
+
+    return tuple(records), reconciles and len(records) == len(group_keys)
+
+
 def collect_historical_risk_inputs(
     connection: sqlite3.Connection,
     run_id: str,
@@ -215,6 +369,22 @@ def collect_historical_risk_inputs(
         FROM pnl_aggregations
         WHERE run_id = ?
         ORDER BY scenario_index, aggregation_level, aggregation_key
+        """,
+        (run_id,),
+    )
+    contract_exposures = _fetchall(
+        connection,
+        """
+        SELECT
+            contract_exposures.*,
+            contracts.risk_inclusion_flag AS source_risk_inclusion_flag,
+            contracts.contract_status AS source_contract_status,
+            contracts.delivery_status AS source_delivery_status,
+            contracts.valuation_inclusion_flag AS source_valuation_inclusion_flag
+        FROM contract_exposures
+        JOIN contracts USING (contract_id)
+        WHERE contract_exposures.run_id = ?
+        ORDER BY contract_exposures.contract_id
         """,
         (run_id,),
     )
@@ -301,6 +471,13 @@ def collect_historical_risk_inputs(
                 if row.get("scenario_index") == 1
             }
         )
+    )
+    group_coverage, group_coverage_reconciles = _make_group_coverage(
+        run_id,
+        group_keys,
+        aggregations,
+        contract_exposures,
+        config.expected_scenarios,
     )
     expected_levels = set(config.aggregation_levels)
     by_scenario: dict[int, set[tuple[str, str]]] = {}
@@ -450,6 +627,9 @@ def collect_historical_risk_inputs(
         stage5b_provenance=provenance,
         scenarios=scenarios,
         aggregations=aggregations,
+        contract_exposures=contract_exposures,
+        group_coverage=group_coverage,
+        group_coverage_reconciles=group_coverage_reconciles,
         inputs=stage5b_inputs,
         controls=tuple(controls),
         group_keys=group_keys,

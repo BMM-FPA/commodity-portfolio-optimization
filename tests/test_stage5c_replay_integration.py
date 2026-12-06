@@ -19,6 +19,11 @@ def create_database(path):
             encoding="utf-8"
         )
     )
+    connection.executescript(
+        (ROOT / "sql" / "sqlite" / "009_historical_risk_group_coverage.sql").read_text(
+            encoding="utf-8"
+        )
+    )
     return connection
 
 
@@ -258,6 +263,19 @@ def test_historical_risk_consumes_reconciled_pnl_replay(tmp_path):
         ).fetchone()[0] == 72
         assert connection.execute(
             """
+            SELECT COUNT(*) FROM historical_var_es_reporting WHERE run_id = ?
+            """,
+            (PNL_RUN_ID,),
+        ).fetchone()[0] == 72
+        assert connection.execute(
+            """
+            SELECT COUNT(*) FROM historical_risk_group_coverage
+            WHERE run_id = ? AND coverage_status = 'FULLY_MEASURED'
+            """,
+            (PNL_RUN_ID,),
+        ).fetchone()[0] == 18
+        assert connection.execute(
+            """
             SELECT COUNT(*) FROM historical_risk_control_results
             WHERE run_id = ? AND status = 'PASS'
             """,
@@ -271,6 +289,46 @@ def test_historical_risk_consumes_reconciled_pnl_replay(tmp_path):
             """,
             (PNL_RUN_ID,),
         ).fetchone()[0] == 1
+        assert connection.execute(
+            """
+            SELECT is_reconciled
+            FROM historical_risk_group_coverage_reconciliation
+            WHERE run_id = ?
+            """,
+            (PNL_RUN_ID,),
+        ).fetchone()[0] == 1
+        connection.execute(
+            """
+            UPDATE historical_risk_group_coverage
+            SET coverage_status = 'UNSUPPORTED_ACTIVE',
+                active_risk_bearing_count = 1,
+                valued_active_count = 0,
+                unsupported_active_count = 1,
+                blocked_active_count = 0,
+                excluded_inactive_count = 0
+            WHERE run_id = ? AND aggregation_level = 'PORTFOLIO'
+                AND aggregation_key = 'PORT-SYN-CHF-001'
+            """,
+            (PNL_RUN_ID,),
+        )
+        unsupported_report = connection.execute(
+            """
+            SELECT coverage_status, value_at_risk_loss,
+                   expected_shortfall_loss
+            FROM historical_var_es_reporting
+            WHERE run_id = ? AND aggregation_level = 'PORTFOLIO'
+                AND aggregation_key = 'PORT-SYN-CHF-001'
+                AND currency = 'EUR' AND confidence_level = 0.95
+            """,
+            (PNL_RUN_ID,),
+        ).fetchone()
+        assert unsupported_report == ("UNSUPPORTED_ACTIVE", None, None)
+        assert connection.execute(
+            """
+            SELECT COUNT(*) FROM historical_var_es_reporting WHERE run_id = ?
+            """,
+            (PNL_RUN_ID,),
+        ).fetchone()[0] == 72
         tail_count = connection.execute(
             """
             SELECT observation_count, tail_observation_mass
@@ -283,6 +341,46 @@ def test_historical_risk_consumes_reconciled_pnl_replay(tmp_path):
         ).fetchone()
         assert tail_count[0] == 782
         assert abs(tail_count[1] - 39.1) < 1e-10
+        stored_results = connection.execute(
+            """
+            SELECT aggregation_level, aggregation_key, currency,
+                   confidence_level, value_at_risk_loss,
+                   expected_shortfall_loss
+            FROM historical_var_es
+            WHERE run_id = ?
+            ORDER BY aggregation_level, aggregation_key, currency,
+                     confidence_level
+            """,
+            (PNL_RUN_ID,),
+        ).fetchall()
+        connection.execute("DROP VIEW historical_risk_group_coverage_reconciliation")
+        connection.execute("DROP VIEW historical_var_es_reporting")
+        connection.execute("DROP TABLE historical_risk_group_coverage")
+        connection.commit()
+        connection.executescript(
+            (ROOT / "sql" / "sqlite" / "009_historical_risk_group_coverage.sql")
+            .read_text(encoding="utf-8")
+        )
+        assert connection.execute(
+            "SELECT COUNT(*) FROM historical_var_es WHERE run_id = ?",
+            (PNL_RUN_ID,),
+        ).fetchone()[0] == 72
+        assert connection.execute(
+            "SELECT COUNT(*) FROM historical_risk_group_coverage WHERE run_id = ?",
+            (PNL_RUN_ID,),
+        ).fetchone()[0] == 18
+        assert connection.execute(
+            """
+            SELECT aggregation_level, aggregation_key, currency,
+                   confidence_level, value_at_risk_loss,
+                   expected_shortfall_loss
+            FROM historical_var_es
+            WHERE run_id = ?
+            ORDER BY aggregation_level, aggregation_key, currency,
+                     confidence_level
+            """,
+            (PNL_RUN_ID,),
+        ).fetchall() == stored_results
     finally:
         connection.close()
 

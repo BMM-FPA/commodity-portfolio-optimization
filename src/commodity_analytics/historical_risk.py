@@ -19,6 +19,7 @@ from commodity_analytics.risk_models import (
     CoverageStatus,
     Currency,
     HistoricalRiskControlRecord,
+    HistoricalRiskGroupCoverage,
     HistoricalRiskInputRecord,
     HistoricalRiskResult,
     HistoricalRiskRunSummary,
@@ -168,6 +169,41 @@ def _insert_results(
                 tolerance,
             )
             for row in results
+        ],
+    )
+
+
+def _insert_group_coverage(
+    connection: sqlite3.Connection,
+    coverage: Sequence[HistoricalRiskGroupCoverage],
+    policy_version: str,
+) -> None:
+    connection.executemany(
+        """
+        INSERT INTO historical_risk_group_coverage (
+            run_id, aggregation_level, aggregation_key, coverage_status,
+            coverage_policy_version, member_contract_count,
+            active_risk_bearing_count, valued_active_count,
+            unsupported_active_count, blocked_active_count,
+            excluded_inactive_count, out_of_scope_valued_count
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        [
+            (
+                row.run_id,
+                row.aggregation_level,
+                row.aggregation_key,
+                row.coverage_status,
+                policy_version,
+                row.member_contract_count,
+                row.active_risk_bearing_count,
+                row.valued_active_count,
+                row.unsupported_active_count,
+                row.blocked_active_count,
+                row.excluded_inactive_count,
+                row.out_of_scope_valued_count,
+            )
+            for row in coverage
         ],
     )
 
@@ -392,6 +428,7 @@ def run_historical_risk(
         or config.var_method != "EMPIRICAL_NEAREST_RANK"
         or config.es_method != "EXACT_FRACTIONAL_TAIL_MEAN"
         or config.loss_sign_convention != "LOSS_POSITIVE"
+        or config.coverage_policy_version != "stage5c-coverage-1.0"
     ):
         raise ValueError("Unsupported or inconsistent Stage 5C risk policy")
 
@@ -417,8 +454,13 @@ def run_historical_risk(
                 FROM historical_risk_control_results
                 WHERE run_id = ?
             )
+            OR EXISTS (
+                SELECT 1
+                FROM historical_risk_group_coverage
+                WHERE run_id = ?
+            )
         """,
-        (run_id, run_id, run_id, run_id),
+        (run_id, run_id, run_id, run_id, run_id),
     ).fetchone()
     if existing is not None and existing[0]:
         raise ValueError(f"Historical risk outputs already exist for run_id {run_id}")
@@ -439,6 +481,7 @@ def run_historical_risk(
             inputs,
             config,
         )
+        output_passed = output_passed and inputs.group_coverage_reconciles
     else:
         var_passed = es_passed = output_passed = False
 
@@ -477,6 +520,11 @@ def run_historical_risk(
         _insert_results(connection, results, config.reconciliation_tolerance)
         _insert_controls(connection, controls)
         _insert_summary(connection, summary, config, timestamp_text)
+        _insert_group_coverage(
+            connection,
+            inputs.group_coverage,
+            config.coverage_policy_version,
+        )
         reconciliation = connection.execute(
             """
             SELECT is_reconciled
@@ -485,7 +533,20 @@ def run_historical_risk(
             """,
             (run_id,),
         ).fetchone()
-        if reconciliation is None or reconciliation[0] != 1:
+        coverage_reconciliation = connection.execute(
+            """
+            SELECT is_reconciled
+            FROM historical_risk_group_coverage_reconciliation
+            WHERE run_id = ?
+            """,
+            (run_id,),
+        ).fetchone()
+        if (
+            reconciliation is None
+            or reconciliation[0] != 1
+            or coverage_reconciliation is None
+            or coverage_reconciliation[0] != 1
+        ):
             raise ValueError("Persisted historical risk outputs do not reconcile")
         connection.execute("RELEASE SAVEPOINT stage5c_historical_risk")
     except Exception:

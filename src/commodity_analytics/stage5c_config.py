@@ -28,6 +28,7 @@ EXPECTED_CURRENCIES = ("EUR", "CHF")
 class Stage5CConfig:
     stage: str
     configuration_version: str
+    coverage_policy_version: str
     valuation_date: date
     portfolio_id: str
     reporting_currency: str
@@ -127,6 +128,13 @@ def load_stage5c_config(
         raise ValueError("Stage 5C configuration stage must be 5C")
     if data.get("configuration_version") != "stage5c-1.0":
         raise ValueError("Unsupported Stage 5C configuration version")
+    coverage_policy_version = _string(
+        _table(data, "coverage_policy"),
+        "version",
+        "coverage_policy",
+    )
+    if coverage_policy_version != "stage5c-coverage-1.0":
+        raise ValueError("Unsupported Stage 5C coverage policy version")
 
     upstream = load_stage5b_config(
         stage5b_path,
@@ -140,6 +148,7 @@ def load_stage5c_config(
     portfolio = _table(data, "portfolio")
     window = _table(data, "historical_window")
     risk_policy = _table(data, "risk_policy")
+    coverage_policy = _table(data, "coverage_policy")
     aggregation_policy = _table(data, "aggregation_policy")
 
     valuation_date = _date(data, "valuation_date", "root")
@@ -215,6 +224,7 @@ def load_stage5c_config(
     return Stage5CConfig(
         stage="5C",
         configuration_version="stage5c-1.0",
+        coverage_policy_version=coverage_policy_version,
         valuation_date=valuation_date,
         portfolio_id=portfolio_id,
         reporting_currency=reporting_currency,

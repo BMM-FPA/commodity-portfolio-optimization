@@ -23,6 +23,7 @@ def test_loads_stage5c_policy_consistent_with_stage5b():
 
     assert config.stage == "5C"
     assert config.configuration_version == "stage5c-1.0"
+    assert config.coverage_policy_version == "stage5c-coverage-1.0"
     assert config.expected_scenarios == 782
     assert config.expected_aggregation_groups == 18
     assert config.confidence_levels == (0.95, 0.99)
@@ -37,6 +38,11 @@ def test_loads_stage5c_policy_consistent_with_stage5b():
         ("confidence_levels = [0.95, 0.99]", "confidence_levels = [0.90, 0.99]", "confidence"),
         ('end_date = "2025-12-31"', 'end_date = "2025-12-30"', "historical_end_date"),
         ('var_method = "EMPIRICAL_NEAREST_RANK"', 'var_method = "LINEAR_INTERPOLATION"', "VaR method"),
+        (
+            'version = "stage5c-coverage-1.0"',
+            'version = "stage5c-coverage-2.0"',
+            "coverage policy",
+        ),
     ],
 )
 def test_rejects_unapproved_or_misaligned_risk_policy(
