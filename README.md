@@ -23,6 +23,33 @@ requires a separately approved delivered-versus-remaining quantity policy.
 Net and absolute gross MWh are derived from once-summed buy and sell quantities
 to preserve the database's exact aggregate quantity invariants.
 
+## Stage 6 generated input persistence
+
+`populate_generated_inputs` in `commodity_analytics.orchestration_inputs`
+persists Stage 2A calendar, delivery months, governed markets, FX, spot and
+forward curves, followed by Stage 3 contracts, terms, delivery and settlement
+periods, shape weights and hedge relationships. Stage 3 reference records are
+already seeded by the schema. Market identifiers, names and commodities come
+from the approved Stage 3 configuration and rules; the Stage 6 synthetic
+workflow explicitly sets `is_synthetic=1`.
+
+The caller supplies an existing database with migrations through 017, foreign
+keys enabled, a RUNNING orchestration run and an active transaction. The
+adapter neither creates a database nor applies migrations. It uses a savepoint
+to roll back both stages' generated rows and successful controls on failure;
+failure and blocked-step evidence remains in the caller's transaction. On
+success or failure the transaction remains open: the caller must commit to
+retain the results or failure evidence, or roll back to discard them.
+
+Configuration files are recorded as UTF-8 snapshots with SHA-256 of their exact
+bytes; individual seed values and generator identities are recorded from the
+loaded configurations. Dataset fingerprints use SHA-256 over newline-delimited
+compact ASCII JSON arrays in explicit primary-key order and explicit column
+order. Finite floats are encoded as tagged `float.hex()` values, preserving
+their binary values. Generated and persisted counts and fingerprints, Stage 3
+allocations and native reconciliation, and foreign keys are controlled. This
+adapter does not execute analytical stages.
+
 ## Stage 5J analytical hedge optimisation
 
 Stage 5J proposes synthetic direct monthly fixed-forward hedges for the
