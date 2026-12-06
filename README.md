@@ -7,9 +7,10 @@ Completed analytics releases include Stage 5A exposure persistence, Stage 5A.1
 exposure generation, Stage 5B historical P&L replay, and Stage 5C historical
 VaR and Expected Shortfall. Stage 5C.1 adds group-level risk coverage
 classification without changing the historical VaR or Expected Shortfall
-methods. Stage 5D adds parametric VaR and Expected Shortfall, and Stage 5E
-adds modelled volatility and covariance forecasts. Stage 5F and later releases
-require separate approval.
+methods. Stage 5D adds parametric VaR and Expected Shortfall, Stage 5E adds
+modelled volatility and covariance forecasts, and Stage 5F adds Monte Carlo
+VaR and Expected Shortfall. Stage 5G adds deterministic synthetic stress
+scenarios. Stage 5H and later releases require separate approval.
 
 ## Stage 5D parametric risk
 
@@ -65,6 +66,35 @@ migrations through `012_monte_carlo_var_es.sql`, enable SQLite foreign keys,
 and use a connection without an active transaction. Stage 5F is independent
 and does not change Stage 5D or Stage 5E stored results. It and later stages
 remain subject to separate approval.
+
+## Stage 5G deterministic stress scenarios
+
+Stage 5G applies eight immutable, synthetic analytical scenarios to the
+successful Stage 5D factor sensitivities. The catalog contains parallel,
+market-specific, rank-specific, seasonal, EUR/CHF, and combined shocks. Each
+scenario persists all 97 ordered simple-return shocks; the seasonal profile
+uses valuation-date delivery months rather than inferring season from curve
+rank. These severities are educational assumptions, not forecasts or calibrated
+market stresses.
+
+Commodity P&L is calculated from EUR/MWh factor sensitivities. CHF P&L uses
+the `CHF_PER_EUR` quote and includes the exact commodity/FX interaction term.
+Results retain Stage 5C.1 coverage: unsupported-active amounts remain NULL,
+partial groups cover only supported contracts, and inactive groups report zero
+only after sensitivity and P&L reconciliation. Stage 5G does not calculate
+VaR/ES, change Stage 5D–5F results, or define limits or hedge recommendations.
+
+Load `config/stage5g.toml` with `load_stage5g_config`, followed by the nine
+Stage 5D/upstream configuration paths accepted by `load_stage5d_config`.
+Apply SQL migrations through `013_stress_scenario_analysis.sql`, enable SQLite
+foreign keys, and use a connection without an active transaction. Call
+`run_stress_scenario_analysis` with a new stress-scenario run ID, a successful
+Stage 5D run ID, and the validated configuration. Successful runs retain 36
+provenance snapshots, eight scenario definitions, 776 factor shocks, 18
+coverage groups, 288 EUR/CHF group results, 80 aggregation reconciliations, and
+13 blocking controls. Failed runs retain provenance and controls but publish
+no calculation outputs. Stage 5G is independent of Stage 5E/5F covariance
+forecasts and later releases require separate approval.
 
 Load `config/stage5e.toml` with `load_stage5e_config`, providing the same nine
 upstream configuration paths accepted by `load_stage5d_config`. Enable SQLite

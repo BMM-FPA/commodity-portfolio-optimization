@@ -23,6 +23,7 @@ Stage 2A uses SQLite as the reproducible local analytical store. The SQL is desi
 10. `010_parametric_var_es.sql`
 11. `011_volatility_covariance_forecast.sql`
 12. `012_monte_carlo_var_es.sql`
+13. `013_stress_scenario_analysis.sql`
 
 `003_stage3_schema.sql` adds the Stage 3.1 portfolio, book, counterparty, contract,
 term, schedule, hedge, exception, and reconciliation schemas. It seeds only the
@@ -99,6 +100,18 @@ control evidence. Use `monte_carlo_var_es_reporting`,
 `monte_carlo_risk_run_reconciliation`. Unsupported-active amounts remain
 NULL; failed runs retain provenance and controls but no risk outputs. Stage 5D
 and Stage 5E results are not updated.
+
+`013_stress_scenario_analysis.sql` adds independent Stage 5G run lineage,
+36 provenance snapshots, an immutable eight-scenario synthetic catalog and
+97-factor shock vectors, Stage 5C.1 coverage snapshots, EUR/CHF stressed P&L,
+commodity/FX interaction evidence, aggregation reconciliation, and blocking
+controls. Use `stress_scenario_pnl_reporting`,
+`stress_scenario_factor_shock_reporting`,
+`stress_scenario_coverage_reporting`,
+`stress_scenario_aggregation_reporting`, and
+`stress_scenario_run_reconciliation`. Unsupported-active amounts remain NULL;
+failed runs retain provenance and controls but no scenario outputs. Stage 5D,
+Stage 5E, and Stage 5F persisted results are not updated.
 
 ## Synthetic disclaimer
 
