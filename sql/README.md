@@ -19,6 +19,8 @@ Stage 2A uses SQLite as the reproducible local analytical store. The SQL is desi
 6. `006_exposure_foundation.sql`
 7. `007_historical_pnl_replay.sql`
 8. `008_historical_var_es.sql`
+9. `009_historical_risk_group_coverage.sql`
+9. `009_historical_risk_group_coverage.sql`
 
 `003_stage3_schema.sql` adds the Stage 3.1 portfolio, book, counterparty, contract,
 term, schedule, hedge, exception, and reconciliation schemas. It seeds only the
@@ -64,6 +66,18 @@ run summaries, Stage 5B input fingerprints, metrics by aggregation group,
 currency and confidence level, control evidence, and
 `historical_risk_run_reconciliation`. It stores supplied risk results only and
 does not generate scenarios or P&L.
+
+`009_historical_risk_group_coverage.sql` adds group-level Stage 5C coverage
+classification, a coverage reconciliation view, and the coverage-aware
+`historical_var_es_reporting` view. It preserves the existing Stage 5C result
+tables and rows. Consumers should use the reporting view so unsupported active
+groups are represented as not measured, rather than as zero risk.
+
+`009_historical_risk_group_coverage.sql` adds group-level Stage 5C coverage
+classification, a coverage reconciliation view, and the coverage-aware
+`historical_var_es_reporting` view. It preserves the existing Stage 5C result
+tables and rows. Consumers should use the reporting view so unsupported active
+groups are represented as not measured, rather than as zero risk.
 
 ## Synthetic disclaimer
 

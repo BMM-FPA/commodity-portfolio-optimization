@@ -16,6 +16,7 @@ SCHEMA_PATHS = [
         (6, "exposure_foundation"),
         (7, "historical_pnl_replay"),
         (8, "historical_var_es"),
+        (9, "historical_risk_group_coverage"),
     )
 ]
 
@@ -36,6 +37,7 @@ def test_stage5c_schema_and_reconciliation_view_are_created(tmp_path):
             "historical_risk_inputs",
             "historical_var_es",
             "historical_risk_control_results",
+            "historical_risk_group_coverage",
         } <= tables
         views = {
             row[0]
@@ -44,6 +46,8 @@ def test_stage5c_schema_and_reconciliation_view_are_created(tmp_path):
             )
         }
         assert "historical_risk_run_reconciliation" in views
+        assert "historical_var_es_reporting" in views
+        assert "historical_risk_group_coverage_reconciliation" in views
         assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
         var_es_columns = {
             row[1] for row in connection.execute("PRAGMA table_info(historical_var_es)")
@@ -78,6 +82,40 @@ def test_stage5c_migration_is_idempotent(tmp_path):
             SELECT COUNT(*) FROM sqlite_master
             WHERE type = 'table' AND name LIKE 'historical_%'
             """
-        ).fetchone()[0] == 4
+        ).fetchone()[0] == 5
+    finally:
+        connection.close()
+
+
+def test_coverage_migration_preserves_existing_stage5c_schema(tmp_path):
+    database_path = tmp_path / "historical-risk-preserved-schema.sqlite"
+    apply_schema(database_path, SCHEMA_PATHS[:-1])
+    connection = sqlite3.connect(database_path)
+    try:
+        existing_schema = connection.execute(
+            """
+            SELECT type, name, sql
+            FROM sqlite_master
+            WHERE name LIKE 'historical_%'
+            ORDER BY type, name
+            """
+        ).fetchall()
+        existing_names = {row[1] for row in existing_schema}
+        connection.executescript(
+            (ROOT / "sql" / "sqlite" / "009_historical_risk_group_coverage.sql")
+            .read_text(encoding="utf-8")
+        )
+        all_schema = connection.execute(
+            """
+            SELECT type, name, sql
+            FROM sqlite_master
+            WHERE name LIKE 'historical_%'
+            ORDER BY type, name
+            """
+        ).fetchall()
+        preserved_schema = [
+            row for row in all_schema if row[1] in existing_names
+        ]
+        assert preserved_schema == existing_schema
     finally:
         connection.close()

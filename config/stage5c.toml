@@ -19,6 +19,9 @@ currencies = ["EUR", "CHF"]
 loss_sign_convention = "LOSS_POSITIVE"
 reconciliation_tolerance = 0.000000001
 
+[coverage_policy]
+version = "stage5c-coverage-1.0"
+
 [aggregation_policy]
 expected_group_count = 18
 levels = [

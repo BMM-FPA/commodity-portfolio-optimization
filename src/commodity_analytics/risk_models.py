@@ -17,6 +17,29 @@ AggregationLevel = Literal[
     "CONTRACT_STATUS",
 ]
 ControlStatus = Literal["PASS", "FAIL"]
+RiskCoverageStatus = Literal[
+    "FULLY_MEASURED",
+    "PARTIALLY_MEASURED",
+    "UNSUPPORTED_ACTIVE",
+    "EXCLUDED_INACTIVE",
+    "NO_ACTIVE_EXPOSURE",
+    "BLOCKED",
+]
+
+
+@dataclass(frozen=True)
+class HistoricalRiskGroupCoverage:
+    run_id: str
+    aggregation_level: AggregationLevel
+    aggregation_key: str
+    coverage_status: RiskCoverageStatus
+    member_contract_count: int
+    active_risk_bearing_count: int
+    valued_active_count: int
+    unsupported_active_count: int
+    blocked_active_count: int
+    excluded_inactive_count: int
+    out_of_scope_valued_count: int
 
 
 @dataclass(frozen=True)
