@@ -24,6 +24,7 @@ Stage 2A uses SQLite as the reproducible local analytical store. The SQL is desi
 11. `011_volatility_covariance_forecast.sql`
 12. `012_monte_carlo_var_es.sql`
 13. `013_stress_scenario_analysis.sql`
+14. `014_historical_replay_pnl_attribution.sql`
 
 `003_stage3_schema.sql` adds the Stage 3.1 portfolio, book, counterparty, contract,
 term, schedule, hedge, exception, and reconciliation schemas. It seeds only the
@@ -112,6 +113,18 @@ controls. Use `stress_scenario_pnl_reporting`,
 `stress_scenario_run_reconciliation`. Unsupported-active amounts remain NULL;
 failed runs retain provenance and controls but no scenario outputs. Stage 5D,
 Stage 5E, and Stage 5F persisted results are not updated.
+
+`014_historical_replay_pnl_attribution.sql` adds independent Stage 5H
+historical replay P&L attribution lineage, 36 provenance snapshots,
+Stage 5C.1 coverage snapshots, ordered 97-factor EUR/CHF contributions,
+group-level commodity/FX/interaction/residual components, dimension
+reconciliation, residual-investigation evidence, and blocking controls. Use
+the `historical_replay_pnl_attribution_*_reporting` views and
+`historical_replay_pnl_attribution_run_reconciliation`. Outputs describe
+hypothetical one-day replay of the fixed valuation-date portfolio, not
+realized portfolio P&L. Unsupported-active amounts remain NULL; failed runs
+retain provenance, controls, and any observed residual investigation evidence
+but no normal attribution outputs. No monthly P&L view is provided.
 
 ## Synthetic disclaimer
 

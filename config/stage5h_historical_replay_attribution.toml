@@ -1,0 +1,15 @@
+stage = "5H"
+configuration_version = "stage5h-1.0"
+method = "HISTORICAL_REPLAY_FACTOR_ATTRIBUTION"
+absolute_tolerance = 0.000000001
+relative_tolerance = 0.0000000001
+expected_scenarios = 782
+expected_groups = 18
+commodity_factor_count = 96
+factor_count = 97
+factor_order = ["APN", "APS", "HGG", "AGH"]
+forward_ranks = 24
+currencies = ["EUR", "CHF"]
+fx_quote_convention = "CHF_PER_EUR"
+energy_unit = "MWh"
+commodity_price_unit = "EUR/MWh"

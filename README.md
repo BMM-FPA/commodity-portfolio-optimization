@@ -113,3 +113,32 @@ reconstruct the consumed factor mapping, sample covariance, sensitivities and
 coverage. All outputs and baselines are synthetic and educational; no
 forecast accuracy or unsupported-contract risk coverage is claimed.
 
+## Stage 5H historical replay P&L attribution
+
+Stage 5H decomposes the hypothetical Stage 5B one-day historical replay of the
+fixed valuation-date portfolio into 96 commodity-factor contributions, the
+EUR_CHF FX contribution, the explicit CHF commodity/FX interaction, and a
+reconciliation residual. It preserves the Stage 5C.1 coverage classifications;
+partial amounts represent only supported valued contracts, and
+unsupported-active sensitivities, returns, and contribution amounts are NULL.
+The results are not realized portfolio P&L and do not represent lifecycle-aware
+or accounting attribution.
+
+Load `config/stage5h_historical_replay_attribution.toml` with
+`load_stage5h_config`, followed by the nine Stage 5D/upstream configuration
+paths accepted by `load_stage5d_config`. Apply migrations through
+`014_historical_replay_pnl_attribution.sql`, enable SQLite foreign keys, and
+use a connection without an active transaction. Call
+`run_historical_replay_pnl_attribution` with a new attribution run ID, a
+successful Stage 5D run ID, and the validated configuration.
+
+Successful runs retain 36 provenance snapshots, 18 coverage groups, 1,365,372
+factor rows, 14,076 group/scenario component rows, 7,820 dimension/currency
+reconciliations, and 14 blocking controls. Failed runs retain provenance and
+controls but no normal attribution outputs; observed residual breaches remain
+as immutable investigation evidence. There is no monthly P&L view because
+monthly grouping of these scenarios would not represent a monthly portfolio
+result. New-trade, lifecycle, volume-change, curve-roll, standalone basis, and
+option attribution remain unsupported by the current valuation and
+transaction-state inputs.
+
