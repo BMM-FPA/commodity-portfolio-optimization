@@ -608,6 +608,9 @@ def _validate_reconciliations(
 
 def generate_contracts(config: Stage3Config) -> GeneratedPortfolio:
     """Generate an exactly reconciled portfolio and its normalized schedules."""
+    if config.valuation_date != date(2025, 12, 31):
+        raise ValueError("Stage 3 valuation date must be 2025-12-31")
+
     rng: Generator = Generator(PCG64(config.seeds["contract_seed"]))
     schedule_rng: Generator = Generator(PCG64(config.seeds["schedule_seed"]))
     counterparty_ids = _counterparty_assignments(config)
@@ -750,7 +753,7 @@ def generate_contracts(config: Stage3Config) -> GeneratedPortfolio:
             period_status = {
                 "OPEN": (
                     "DELIVERED"
-                    if month_end < config.valuation_date
+                    if month_end <= config.valuation_date
                     and delivery_status == "IN_DELIVERY"
                     else "PLANNED"
                 ),
