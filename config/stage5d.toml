@@ -1,0 +1,16 @@
+stage = "5D"
+configuration_version = "stage5d-1.0"
+
+[risk_policy]
+method = "DELTA_NORMAL"
+covariance = "CENTERED_SAMPLE_N_MINUS_ONE"
+expected_pnl = "ZERO"
+loss_sign_convention = "LOSS_POSITIVE"
+confidence_levels = [0.95, 0.99]
+currencies = ["EUR", "CHF"]
+absolute_tolerance = 0.000000001
+relative_tolerance = 0.0000000001
+matrix_tolerance = 0.000000000001
+
+[coverage_policy]
+version = "stage5c-coverage-1.0"
