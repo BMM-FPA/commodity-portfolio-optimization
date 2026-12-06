@@ -1,10 +1,12 @@
 import sqlite3
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 import pytest
 
-from commodity_analytics.exposure_engine import run_exposure
+from commodity_analytics.exposure_engine import _signed_schedule_quantity, run_exposure
+from commodity_analytics.generate_contracts import generate_contracts
+from commodity_analytics.stage3_config import load_stage3_config
 from commodity_analytics.stage5_config import load_stage5a_config
 from commodity_analytics.storage import apply_schema
 
@@ -44,6 +46,63 @@ def make_config():
         STAGE3_CONFIG,
         SEEDS_CONFIG,
     )
+
+
+def test_generated_stage3_schedules_pass_stage5a_lifecycle_validation():
+    portfolio = generate_contracts(load_stage3_config(STAGE3_CONFIG, SEEDS_CONFIG))
+    connection = sqlite3.connect(":memory:")
+    try:
+        connection.execute("PRAGMA foreign_keys = ON")
+        connection.executescript("""
+            CREATE TABLE contracts (
+                contract_id TEXT PRIMARY KEY, contract_status TEXT, delivery_status TEXT,
+                direction TEXT, delivery_start_month TEXT, delivery_end_month TEXT
+            );
+            CREATE TABLE contract_delivery_periods (
+                contract_id TEXT REFERENCES contracts, delivery_month TEXT,
+                quantity_mwh REAL, period_status TEXT,
+                PRIMARY KEY (contract_id, delivery_month)
+            );
+        """)
+        connection.executemany(
+            "INSERT INTO contracts VALUES (?, ?, ?, ?, ?, ?)",
+            [tuple(contract[key] for key in (
+                "contract_id", "contract_status", "delivery_status", "direction",
+                "delivery_start_month", "delivery_end_month",
+            )) for contract in portfolio.contracts],
+        )
+        generated_periods = [
+            tuple(period[key] for key in (
+                "contract_id", "delivery_month", "quantity_mwh", "period_status",
+            ))
+            for period in portfolio.delivery_periods
+        ]
+        connection.executemany(
+            "INSERT INTO contract_delivery_periods VALUES (?, ?, ?, ?)", generated_periods,
+        )
+        assert connection.execute(
+            "SELECT contract_id, delivery_month, quantity_mwh, period_status "
+            "FROM contract_delivery_periods ORDER BY contract_id, delivery_month"
+        ).fetchall() == sorted(generated_periods)
+        connection.row_factory = sqlite3.Row
+        open_contracts = connection.execute(
+            "SELECT * FROM contracts WHERE contract_status='OPEN' ORDER BY contract_id"
+        ).fetchall()
+        assert len(open_contracts) == 800
+        assert sum(contract["delivery_status"] == "IN_DELIVERY" for contract in open_contracts) == 300
+        for contract in open_contracts:
+            periods = connection.execute(
+                "SELECT * FROM contract_delivery_periods WHERE contract_id=? ORDER BY delivery_month",
+                (contract["contract_id"],),
+            ).fetchall()
+            buy, sell, months = _signed_schedule_quantity(contract, periods, date(2025, 12, 31))
+            planned = [period for period in periods if period["period_status"] == "PLANNED"]
+            assert months == tuple(period["delivery_month"] for period in planned)
+            quantity = sum(period["quantity_mwh"] for period in planned)
+            assert buy == pytest.approx(quantity if contract["direction"] == "BUY" else 0.0)
+            assert sell == pytest.approx(quantity if contract["direction"] == "SELL" else 0.0)
+    finally:
+        connection.close()
 
 
 def seed_source(connection, outcomes, *, omit_results=False):

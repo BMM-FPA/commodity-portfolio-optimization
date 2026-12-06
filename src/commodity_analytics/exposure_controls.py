@@ -103,6 +103,8 @@ def aggregate_exposures(
         )
         counts = Counter(member.outcome_status for member in members)
         valued = [member for member in members if member.outcome_status == "VALUED"]
+        buy_quantity = sum(member.buy_quantity_mwh for member in members)
+        sell_quantity = sum(member.sell_quantity_mwh for member in members)
         aggregation = ExposureAggregation(
             run_id=members[0].run_id,
             aggregation_level=level,
@@ -113,12 +115,12 @@ def aggregate_exposures(
             excluded_contract_count=counts["EXCLUDED"],
             unsupported_contract_count=counts["UNSUPPORTED"],
             blocked_contract_count=counts["BLOCKED"],
-            buy_quantity_mwh=sum(member.buy_quantity_mwh for member in members),
-            sell_quantity_mwh=sum(member.sell_quantity_mwh for member in members),
-            gross_positive_mwh=sum(member.gross_positive_mwh for member in members),
-            gross_negative_mwh=sum(member.gross_negative_mwh for member in members),
-            net_mwh=sum(member.net_mwh for member in members),
-            absolute_gross_mwh=sum(member.absolute_gross_mwh for member in members),
+            buy_quantity_mwh=buy_quantity,
+            sell_quantity_mwh=sell_quantity,
+            gross_positive_mwh=buy_quantity,
+            gross_negative_mwh=-sell_quantity,
+            net_mwh=buy_quantity - sell_quantity,
+            absolute_gross_mwh=buy_quantity + sell_quantity,
             gross_positive_value_eur=(
                 sum(float(member.gross_positive_value_eur) for member in valued)
                 if valued

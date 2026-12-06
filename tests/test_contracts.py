@@ -1,12 +1,15 @@
 from collections import Counter
+from dataclasses import replace
 from datetime import date, timedelta
 from pathlib import Path
+
+import pytest
 
 from commodity_analytics.generate_contracts import (
     GeneratedPortfolio,
     generate_contracts,
 )
-from commodity_analytics.stage3_config import load_stage3_config
+from commodity_analytics.stage3_config import Stage3Config, load_stage3_config
 from commodity_analytics.stage3_rules import (
     EXPECTED_BOOK_COUNTS,
     EXPECTED_COMMODITY_COUNTS,
@@ -59,6 +62,44 @@ def test_generates_exactly_1000_contracts_with_unique_ids():
     assert len(result.contracts) == 1000
     assert len(set(contract_ids)) == 1000
     assert all(contract_id.startswith("ST3-") for contract_id in contract_ids)
+
+
+def test_generation_accepts_approved_valuation_date():
+    assert len(generate_contracts(replace(CONFIG, valuation_date=date(2025, 12, 31))).contracts) == 1000
+
+
+@pytest.mark.parametrize("valuation_date", [date(2025, 12, 15), date(2025, 11, 30)])
+@pytest.mark.parametrize("direct_construction", [False, True])
+def test_generation_rejects_unsupported_valuation_dates(valuation_date, direct_construction):
+    if direct_construction:
+        config = Stage3Config(**{**vars(CONFIG), "valuation_date": valuation_date})
+    else:
+        config = replace(CONFIG, valuation_date=valuation_date)
+    with pytest.raises(ValueError, match="^Stage 3 valuation date must be 2025-12-31$"):
+        generate_contracts(config)
+
+
+def test_open_in_delivery_periods_follow_month_end_boundary():
+    result = generate()
+    contracts = {contract["contract_id"]: contract for contract in result.contracts}
+    periods = [
+        period for period in result.delivery_periods
+        if contracts[period["contract_id"]]["contract_status"] == "OPEN"
+        and contracts[period["contract_id"]]["delivery_status"] == "IN_DELIVERY"
+    ]
+    boundary = [period for period in periods if period["delivery_end_date"] == "2025-12-31"]
+    future = [period for period in periods if period["delivery_end_date"] > "2025-12-31"]
+    assert len(boundary) == 300
+    assert all(period["period_status"] == "DELIVERED" for period in boundary)
+    assert future
+    assert all(period["period_status"] == "PLANNED" for period in future)
+    assert all(
+        period["period_status"] == "DELIVERED"
+        for period in periods if period["delivery_end_date"] < "2025-12-31"
+    )
+    assert _counter(result.delivery_periods, "period_status") == {
+        "DELIVERED": 1690, "PLANNED": 5328, "CANCELLED": 138,
+    }
 
 
 def test_exact_configured_contract_and_portfolio_allocations():

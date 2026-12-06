@@ -14,6 +14,15 @@ scenarios. Stage 5H adds historical replay attribution, and Stage 5I adds
 coverage-aware position and limit monitoring. Stage 5J adds analytical direct
 hedge optimisation. Later releases require separate approval.
 
+Stage 3 generation supports exactly **2025-12-31**. Mid-month valuation is
+outside the approved scope. Supporting an in-progress monthly delivery period
+requires a separately approved delivered-versus-remaining quantity policy.
+
+## Stage 5A exposure aggregation
+
+Net and absolute gross MWh are derived from once-summed buy and sell quantities
+to preserve the database's exact aggregate quantity invariants.
+
 ## Stage 5J analytical hedge optimisation
 
 Stage 5J proposes synthetic direct monthly fixed-forward hedges for the
